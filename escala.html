@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gerar Escala - Escala de Coroinhas</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <style>
+        body { font-family: sans-serif; background-color: #f8fafc; }
+        @media print {
+            .no-print { display: none !important; }
+            .print-only { display: block !important; }
+            .page-break { page-break-inside: avoid; }
+            body { background: white; }
+        }
+    </style>
+</head>
+<body>
+    
+    <main class="max-w-6xl mx-auto px-4 pb-20">
+        <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 mb-8 no-print flex items-center justify-between">
+            <div class="flex items-center gap-4">
+                <span class="text-slate-500 font-bold uppercase text-xs">Máximo por Missa:</span>
+                <div class="flex items-center gap-2">
+                    <button id="btn-dec" class="w-8 h-8 bg-slate-100 rounded font-bold text-slate-600 hover:bg-slate-200">-</button>
+                    <span id="config-val" class="font-bold text-xl w-6 text-center text-slate-700">3</span>
+                    <button id="btn-inc" class="w-8 h-8 bg-slate-100 rounded font-bold text-slate-600 hover:bg-slate-200">+</button>
+                </div>
+            </div>
+            <div class="flex gap-2">
+                <button id="btn-generate" class="bg-blue-600 text-white px-6 py-2 rounded-lg font-bold hover:bg-blue-700 shadow-md transition-transform hover:scale-105">
+                    Gerar Escala
+                </button>
+                <button onclick="window.print()" class="bg-white border border-slate-300 text-slate-700 px-4 py-2 rounded-lg hover:bg-slate-50 font-medium">
+                    Imprimir
+                </button>
+            </div>
+        </div>
+
+        <div id="schedule-container" class="grid gap-8">
+            <div class="text-center p-12 bg-white rounded-xl border border-dashed border-slate-300">
+                <p class="text-slate-400 font-medium">Clique em "Gerar Escala" para ver o resultado.</p>
+            </div>
+        </div>
+    </main>
+
+    <script src="shared.js"></script>
+    <script src="escala.js"></script>
+</body>
+</html>
