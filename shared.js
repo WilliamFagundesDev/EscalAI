@@ -1,19 +1,52 @@
 // --- FUNÇÕES GLOBAIS ---
 
+// Mapa de correção de codificação (UTF-8 interpretado como ISO-8859-1/Windows-1252)
+const encodingFixMap = {
+    'Ã ': 'à', 'Ã¡': 'á', 'Ã¢': 'â', 'Ã£': 'ã', 'Ã¤': 'ä',
+    'Ã': 'Á', 'Ã‚': 'Â', 'Ãƒ': 'Ã', 'Ã„': 'Ä',
+    'Ã¨': 'è', 'Ã©': 'é', 'Ãª': 'ê', 'Ã«': 'ë',
+    'Ãˆ': 'È', 'Ã‰': 'É', 'ÃŠ': 'Ê', 'Ã‹': 'Ë',
+    'Ã¬': 'ì', 'Ã­': 'í', 'Ã®': 'î', 'Ã¯': 'ï',
+    'ÃŒ': 'Ì', 'Ã': 'Í', 'ÃŽ': 'Î', 'Ã': 'Ï',
+    'Ã²': 'ò', 'Ã³': 'ó', 'Ã´': 'ô', 'Ãµ': 'õ', 'Ã¶': 'ö',
+    'Ã’': 'Ò', 'Ã“': 'Ó', 'Ã”': 'Ô', 'Ã•': 'Õ', 'Ã–': 'Ö',
+    'Ã¹': 'ù', 'Ãº': 'ú', 'Ã»': 'û', 'Ã¼': 'ü',
+    'Ã™': 'Ù', 'Ãš': 'Ú', 'Ã›': 'Û', 'Ãœ': 'Ü',
+    'Ã§': 'ç', 'Ã‡': 'Ç', 'Ã±': 'ñ', 'Ã‘': 'Ñ',
+    'Âº': 'º', 'Â°': '°', 'Âª': 'ª'
+};
+
+// Função poderosa para corrigir texto bugado
+window.fixEncoding = (text) => {
+    if (typeof text !== 'string') return text;
+    let fixed = text;
+    // Tenta substituir padrões conhecidos
+    Object.keys(encodingFixMap).forEach(key => {
+        fixed = fixed.split(key).join(encodingFixMap[key]);
+    });
+    return fixed;
+};
+
 // Normaliza nomes (remove acentos, espaços) - Agora assume que já vem em MAIÚSCULO
 window.normalizeName = (name) => {
     if (!name) return '';
-    return name.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    // Garante correção antes de normalizar
+    const cleanName = window.fixEncoding(name);
+    return cleanName.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
 };
 
 // Verifica nomes inválidos (tamanhos de camisa, etc)
 window.isInvalidName = (name) => {
     if (!name) return true;
     if (name.trim().length < 2) return true;
-    // Filtra padrões de camisa (Agora verifica em MAIÚSCULO)
-    if (name.match(/\bC\s*\d+/)) return true; // ex: C 72
-    if (name.match(/\bL\s*\d+/)) return true; // ex: L 55
-    if (name.match(/^\d+\s*ANOS/)) return true;
+    const n = window.fixEncoding(name).toUpperCase();
+    
+    // Filtra padrões de camisa e respostas negativas
+    if (n.match(/\bC\s*\d+/)) return true; 
+    if (n.match(/\bL\s*\d+/)) return true; 
+    if (n.match(/^\d+\s*ANOS/)) return true;
+    if (n.includes('NÃO POSSO') || n.includes('NAO POSSO')) return true;
+    
     return false;
 };
 
@@ -25,34 +58,26 @@ window.readDataFile = (file) => {
         reader.onload = (e) => {
             try {
                 const data = new Uint8Array(e.target.result);
-                // Lê o arquivo usando a biblioteca XLSX
                 const workbook = XLSX.read(data, { type: 'array' });
-                
-                // Pega a primeira aba
                 const firstSheetName = workbook.SheetNames[0];
                 const worksheet = workbook.Sheets[firstSheetName];
-                
-                // Converte para JSON
                 const json = XLSX.utils.sheet_to_json(worksheet, { defval: "" });
                 
-                // PROCESSAMENTO: CONVERTER TUDO PARA MAIÚSCULO
-                const upperCaseJson = json.map(row => {
+                // PROCESSAMENTO: CONVERTER TUDO PARA MAIÚSCULO E CORRIGIR ENCODING
+                const processedJson = json.map(row => {
                     const newRow = {};
                     for (const key in row) {
-                        // Chave em Maiúsculo
-                        const upperKey = key.trim().toUpperCase();
+                        const fixedKey = window.fixEncoding(key).trim().toUpperCase();
                         let val = row[key];
-                        
-                        // Valor em Maiúsculo (se for texto)
                         if (typeof val === 'string') {
-                            val = val.trim().toUpperCase();
+                            val = window.fixEncoding(val).trim().toUpperCase();
                         }
-                        newRow[upperKey] = val;
+                        newRow[fixedKey] = val;
                     }
                     return newRow;
                 });
 
-                resolve(upperCaseJson);
+                resolve(processedJson);
             } catch (err) {
                 console.error(err);
                 reject("Erro ao ler arquivo. Verifique se é um Excel ou CSV válido.");
@@ -64,20 +89,20 @@ window.readDataFile = (file) => {
     });
 };
 
-// Lógica de Irmãos (Adaptada para Maiúsculas)
+// Lógica de Irmãos
 window.calculateSiblings = (cadastroData, overrides) => {
     const families = {};
     
     cadastroData.forEach((person) => {
-        // Busca chaves comuns (agora tudo em maiúsculo)
         const nomeKey = Object.keys(person).find(k => k.includes('NOME COMPLETO') || k === 'NOME');
         const paiKey = Object.keys(person).find(k => k.includes('PAI'));
         const maeKey = Object.keys(person).find(k => k.includes('MAE') || k.includes('MÃE'));
 
+        if (!nomeKey) return;
         const rawName = person[nomeKey];
         if (window.isInvalidName(rawName)) return;
 
-        const nomeNorm = window.normalizeName(rawName); // Já está uppercase
+        const nomeNorm = window.normalizeName(rawName);
 
         if (overrides && overrides[nomeNorm]) {
             const famId = overrides[nomeNorm];
@@ -89,7 +114,7 @@ window.calculateSiblings = (cadastroData, overrides) => {
         const pai = paiKey ? window.normalizeName(person[paiKey]) : '';
         const mae = maeKey ? window.normalizeName(person[maeKey]) : '';
 
-        if (pai || mae) {
+        if ((pai && pai.length > 3) || (mae && mae.length > 3)) {
             const autoFamId = `AUTO|${pai}|${mae}`;
             if (!families[autoFamId]) families[autoFamId] = [];
             families[autoFamId].push(nomeNorm);

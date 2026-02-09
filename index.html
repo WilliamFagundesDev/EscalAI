@@ -39,12 +39,22 @@
                     <span class="bg-purple-100 text-purple-600 p-2 rounded-lg font-bold">2</span>
                     <h3 class="font-bold text-lg text-slate-700">Respostas do Mês</h3>
                 </div>
-                <p class="text-sm text-slate-500 mb-6">Arquivo com a disponibilidade de horários.</p>
                 
-                <input type="file" id="file-respostas" accept=".csv, .xlsx, .xls" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" />
+                <!-- Novo Campo de Mês -->
+                <div class="mb-4 relative z-20">
+                    <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Referência (Mês/Ano):</label>
+                    <input type="month" id="input-mes-ref" class="w-full p-2 border border-slate-300 rounded-lg text-slate-700 focus:ring-2 focus:ring-purple-500 outline-none" />
+                </div>
+
+                <p class="text-sm text-slate-500 mb-6">Selecione o mês acima e envie o arquivo.</p>
                 
-                <div id="status-respostas" class="border-2 border-dashed rounded-xl h-32 flex flex-col items-center justify-center transition-all border-slate-300 group-hover:bg-slate-50">
-                    <span class="text-slate-400 font-medium">Clique para selecionar Arquivo</span>
+                <!-- Input movido para baixo para não cobrir o seletor de mês -->
+                <div class="relative h-32">
+                    <input type="file" id="file-respostas" accept=".csv, .xlsx, .xls" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" />
+                    
+                    <div id="status-respostas" class="border-2 border-dashed rounded-xl h-full flex flex-col items-center justify-center transition-all border-slate-300 group-hover:bg-slate-50">
+                        <span class="text-slate-400 font-medium">Clique para selecionar Arquivo</span>
+                    </div>
                 </div>
             </div>
         </div>

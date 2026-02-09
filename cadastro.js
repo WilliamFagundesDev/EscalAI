@@ -31,10 +31,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Helper de Cores (Comparação em Maiúsculo)
     const getRoleBadge = (role) => {
-        const r = role ? role : ''; // Já está uppercase
-        if (r.includes('CERIMONI')) return "bg-purple-100 text-purple-700 border-purple-200";
-        if (r.includes('MIRIM')) return "bg-emerald-100 text-emerald-700 border-emerald-200";
-        if (r.includes('COROINHA')) return "bg-blue-100 text-blue-700 border-blue-200";
+        const r = role ? role.toUpperCase() : ''; 
+        
+        // CERIMONIÁRIO -> PRETO
+        if (r.includes('CERIMONI')) return "bg-gray-900 text-white border-gray-700";
+        
+        // MIRIM -> AZUL BEBÊ
+        if (r.includes('MIRIM')) return "bg-sky-200 text-sky-800 border-sky-300";
+        
+        // COROINHA -> VERMELHO
+        if (r.includes('COROINHA')) return "bg-red-100 text-red-700 border-red-200";
+        
+        // Padrão
         return "bg-slate-100 text-slate-600 border-slate-200";
     };
 
@@ -45,16 +53,23 @@ document.addEventListener('DOMContentLoaded', () => {
         
         // Filtra e processa
         let processed = data.map(row => {
-            // Busca chaves em MAIÚSCULO
-            const nomeKey = Object.keys(row).find(k => k.includes('NOME COMPLETO') || k === 'NOME');
-            const roleKey = Object.keys(row).find(k => k.includes('FUNÇÃO') || k.includes('FUNCAO'));
+            // Busca nome
+            const nomeKey = Object.keys(row).find(k => k.includes('NOME'));
+            
+            // Busca Função (Lógica reforçada para pegar caracteres bugados)
+            const roleKey = Object.keys(row).find(k => {
+                const upper = k.toUpperCase();
+                // Procura por FUNÇÃO, FUNCAO, ou pedaços comuns, ou os caracteres bugados
+                return upper.includes('FUN') || upper.includes('CARGO') || upper.includes('Ã‡ÃƒO');
+            });
+
             const nome = row[nomeKey];
             
             if (window.isInvalidName(nome)) return null;
 
             return {
                 name: nome, // Já está UPPERCASE
-                role: row[roleKey] || 'NÃO INF.',
+                role: row[roleKey] || 'NÃO INF.', // Usa a chave encontrada
                 norm: window.normalizeName(nome)
             };
         })
