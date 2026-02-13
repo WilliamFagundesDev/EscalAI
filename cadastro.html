@@ -19,12 +19,18 @@
                     <span>pessoas cadastradas</span>
                 </div>
             </div>
-            <input 
-                type="text" 
-                id="search-input"
-                placeholder="BUSCAR POR NOME..." 
-                class="p-2.5 border border-slate-300 rounded-lg w-full md:w-72 shadow-sm focus:ring-2 focus:ring-blue-500 outline-none uppercase"
-            />
+            
+            <div class="flex gap-2 w-full md:w-auto">
+                <input 
+                    type="text" 
+                    id="search-input"
+                    placeholder="BUSCAR POR NOME..." 
+                    class="p-2.5 border border-slate-300 rounded-lg flex-1 md:w-64 shadow-sm focus:ring-2 focus:ring-blue-500 outline-none uppercase"
+                />
+                <button id="btn-add-new" class="bg-blue-600 text-white px-4 py-2 rounded-lg font-bold hover:bg-blue-700 transition-colors flex items-center gap-2 whitespace-nowrap shadow-sm">
+                    <span>+</span> Novo Cadastro
+                </button>
+            </div>
         </div>
 
         <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
@@ -49,6 +55,75 @@
             </div>
         </div>
     </main>
+
+    <!-- MODAL DE NOVO CADASTRO -->
+    <div id="new-person-modal" class="fixed inset-0 bg-black/50 z-[100] hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden">
+            <div class="p-4 border-b border-slate-100 bg-slate-50 flex justify-between items-center">
+                <h3 class="font-bold text-slate-800 text-lg">Adicionar Nova Pessoa</h3>
+                <button id="btn-close-new-modal" class="text-slate-400 hover:text-slate-600 font-bold text-2xl">&times;</button>
+            </div>
+            
+            <form id="new-person-form" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Nome Completo</label>
+                    <input type="text" id="new-name" required class="w-full p-2 border border-slate-300 rounded-lg outline-none focus:border-blue-500 uppercase font-medium">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Função / Cargo</label>
+                    <select id="new-role" class="w-full p-2 border border-slate-300 rounded-lg outline-none focus:border-blue-500">
+                        <option value="COROINHA">COROINHA</option>
+                        <option value="CERIMONIARIO">CERIMONIÁRIO</option>
+                        <option value="MIRIM">MIRIM</option>
+                    </select>
+                </div>
+
+                <div class="bg-blue-50 p-3 rounded text-xs text-blue-700 border border-blue-100">
+                    <strong>Dica:</strong> Para adicionar irmãos, salve este cadastro primeiro e depois use o botão "+ IRMÃO" na lista principal.
+                </div>
+
+                <div class="pt-4 flex justify-end gap-2">
+                    <button type="button" id="btn-cancel-new" class="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-lg font-medium transition-colors">Cancelar</button>
+                    <button type="submit" class="px-6 py-2 bg-blue-600 text-white rounded-lg font-bold hover:bg-blue-700 shadow-md transition-colors">Salvar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL DE VINCULAR IRMÃOS (MULTI-SELECT) -->
+    <div id="link-siblings-modal" class="fixed inset-0 bg-black/50 z-[100] hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="p-4 border-b border-slate-100 bg-slate-50 flex justify-between items-center">
+                <div>
+                    <h3 class="font-bold text-slate-800 text-lg">Vincular Irmãos</h3>
+                    <p class="text-xs text-slate-500">Adicionando irmãos para: <strong id="link-target-name" class="text-blue-600">...</strong></p>
+                </div>
+                <button id="btn-close-link-modal" class="text-slate-400 hover:text-slate-600 font-bold text-2xl">&times;</button>
+            </div>
+            
+            <div class="p-4 space-y-3 flex-1 overflow-hidden flex flex-col">
+                <input type="text" id="link-search-input" placeholder="DIGITE O SOBRENOME (EX: FERREIRA)..." 
+                    class="w-full p-3 border border-slate-300 rounded-lg outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 uppercase font-medium text-sm">
+                
+                <div class="flex-1 overflow-y-auto border border-slate-200 rounded-lg bg-slate-50 min-h-[200px]" id="link-results-list">
+                    <!-- Lista de resultados -->
+                    <div class="p-8 text-center text-slate-400 text-sm">
+                        Digite acima para encontrar e selecionar os irmãos.
+                    </div>
+                </div>
+
+                <div id="selected-count-area" class="hidden text-xs font-bold text-blue-600 bg-blue-50 p-2 rounded border border-blue-100 text-center transition-all">
+                    0 pessoas selecionadas para vincular
+                </div>
+            </div>
+
+            <div class="p-4 border-t border-slate-100 bg-slate-50 flex justify-end gap-2">
+                <button id="btn-cancel-link" class="px-4 py-2 text-slate-600 hover:bg-slate-200 rounded-lg font-medium transition-colors">Cancelar</button>
+                <button id="btn-save-link" class="px-6 py-2 bg-blue-600 text-white rounded-lg font-bold hover:bg-blue-700 shadow-md transition-colors">Salvar Vínculos</button>
+            </div>
+        </div>
+    </div>
 
     <script src="shared.js"></script>
     <script src="cadastro.js"></script>

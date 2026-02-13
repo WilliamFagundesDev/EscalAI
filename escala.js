@@ -11,6 +11,10 @@ document.addEventListener('DOMContentLoaded', () => {
     let siblingsMap = {};
     let roleMap = {}; 
     let activeMonth = '';
+    
+    // Estado do Resumo
+    let summaryData = [];
+    let summarySort = { key: 'name', dir: 'asc' };
 
     // Variáveis para o Modal de Adição
     let currentAddContext = { evt: null, slot: null };
@@ -24,12 +28,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const alertsContainer = document.getElementById('alerts-container');
     const criticalSection = document.getElementById('critical-alerts-section');
     const criticalGrid = document.getElementById('alerts-critical-grid');
-    const warningSection = document.getElementById('warning-alerts-section');
-    const warningGrid = document.getElementById('alerts-warning-grid');
-    const btnToggleWarnings = document.getElementById('btn-toggle-warnings');
-    const warningsContent = document.getElementById('warnings-content');
-    const warningsSummaryText = document.getElementById('warnings-summary-text');
-    const iconChevron = document.getElementById('icon-chevron');
+
+    // Novo Resumo DOM
+    const summarySection = document.getElementById('summary-section');
+    const btnToggleSummary = document.getElementById('btn-toggle-summary');
+    const summaryContent = document.getElementById('summary-content');
+    const summaryTableBody = document.getElementById('summary-table-body');
+    const summaryChevron = document.getElementById('summary-chevron');
 
     // Botões
     const btnResetAll = document.getElementById('btn-reset-all');
@@ -63,7 +68,6 @@ document.addEventListener('DOMContentLoaded', () => {
         return 'MAIN';
     };
 
-    // Helper antigo para lógica booleana rápida
     const isCapelaSlot = (slotName) => {
         return getSlotCategory(slotName) !== 'MAIN';
     };
@@ -205,6 +209,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 </div>
             `;
             alertsContainer.classList.add('hidden');
+            summarySection.classList.add('hidden');
         }
     };
 
@@ -289,10 +294,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const generateAlerts = (allCandidates, assignedSet, currentSchedule) => {
         criticalGrid.innerHTML = '';
-        warningGrid.innerHTML = '';
         
         let criticalCount = 0;
-        let warningCount = 0;
 
         const uniqueCandidates = new Set();
         const candidateMap = {}; 
@@ -314,6 +317,7 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         });
 
+        // 1. Alertas Críticos (Não Alocados)
         uniqueCandidates.forEach(normName => {
             if (!assignedSet.has(normName)) {
                 criticalCount++;
@@ -350,6 +354,20 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
 
+        if (criticalCount > 0) {
+            alertsContainer.classList.remove('hidden');
+            criticalSection.classList.remove('hidden');
+        } else {
+            alertsContainer.classList.add('hidden');
+        }
+
+        // 2. Gerar Resumo (Substitui Alertas de Dobra)
+        generateSummary(allCandidates, currentSchedule);
+    };
+
+    // --- NOVA FUNÇÃO DE RESUMO ---
+    const generateSummary = (allCandidates, currentSchedule) => {
+        // Mapa de contagem de usos
         const usageCount = {};
         Object.values(currentSchedule).forEach(slots => {
             Object.values(slots).forEach(people => {
@@ -359,90 +377,198 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         });
 
-        const sortedUsage = Object.entries(usageCount)
-            .sort(([, countA], [, countB]) => countB - countA);
+        // Mapa de contagem de disponibilidade
+        const availCount = {};
+        const nameMap = {};
+        const roleMapSummary = {};
 
-        sortedUsage.forEach(([norm, count]) => {
-            if (count > 1) {
-                warningCount++;
-                const originalName = candidateMap[norm] ? candidateMap[norm].name : norm;
-                warningGrid.innerHTML += `
-                    <div class="bg-white border border-blue-100 p-3 rounded-lg flex items-start gap-3 shadow-sm">
-                        <div class="text-blue-500 mt-0.5 font-bold text-xs bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">${count}x</div>
-                        <div class="min-w-0">
-                            <div class="font-bold text-blue-700 text-sm truncate w-full" title="${originalName}">${originalName}</div>
-                            <div class="text-xs text-blue-600 mt-1">Escalado em ${count} missas.</div>
-                        </div>
-                    </div>
-                `;
+        allCandidates.forEach(c => {
+            const count = c.slots.length; // Quantas opções marcou naquele dia
+            availCount[c.norm] = (availCount[c.norm] || 0) + count;
+            nameMap[c.norm] = c.name;
+            roleMapSummary[c.norm] = c.role;
+        });
+
+        // Também precisamos pegar nomes que foram adicionados manualmente (não estavam no allCandidates)
+        Object.keys(usageCount).forEach(norm => {
+            if (!nameMap[norm]) {
+                // Tenta achar na escala pra pegar o nome real
+                let foundName = norm;
+                let foundRole = '';
+                
+                outerLoop:
+                for(let evt in currentSchedule) {
+                    for(let slot in currentSchedule[evt]) {
+                        const person = currentSchedule[evt][slot].find(p => p.norm === norm);
+                        if(person) {
+                            foundName = person.name;
+                            foundRole = person.role;
+                            break outerLoop;
+                        }
+                    }
+                }
+                nameMap[norm] = foundName;
+                roleMapSummary[norm] = foundRole;
+                availCount[norm] = 0; // Manualmente adicionados não tinham disponibilidade registrada na planilha
             }
         });
 
-        if (criticalCount > 0 || warningCount > 0) {
-            alertsContainer.classList.remove('hidden');
-            if (criticalCount > 0) criticalSection.classList.remove('hidden');
-            else criticalSection.classList.add('hidden');
-            
-            if (warningCount > 0) {
-                warningSection.classList.remove('hidden');
-                warningsSummaryText.innerText = `⚠️ ${warningCount} Alertas de Dobra/Frequência`;
-                warningsContent.classList.add('hidden');
-                iconChevron.style.transform = 'rotate(0deg)';
-            } else {
-                warningSection.classList.add('hidden');
-            }
-        } else {
-            alertsContainer.classList.add('hidden');
-        }
+        // Consolida Dados
+        summaryData = Object.keys(nameMap).map(norm => {
+            return {
+                norm: norm,
+                name: nameMap[norm],
+                role: roleMapSummary[norm],
+                available: availCount[norm] || 0,
+                scheduled: usageCount[norm] || 0
+            };
+        });
+
+        renderSummaryTable();
+        summarySection.classList.remove('hidden');
     };
 
-    btnToggleWarnings.addEventListener('click', () => {
-        const isHidden = warningsContent.classList.contains('hidden');
+    const renderSummaryTable = () => {
+        // Ordenação
+        summaryData.sort((a, b) => {
+            const valA = a[summarySort.key];
+            const valB = b[summarySort.key];
+
+            if (typeof valA === 'string') {
+                return summarySort.dir === 'asc' ? valA.localeCompare(valB) : valB.localeCompare(valA);
+            } else {
+                return summarySort.dir === 'asc' ? valA - valB : valB - valA;
+            }
+        });
+
+        summaryTableBody.innerHTML = '';
+        
+        summaryData.forEach((item, index) => {
+            const tr = document.createElement('tr');
+            tr.className = "hover:bg-slate-50 transition-colors border-b border-slate-50";
+
+            // Cores baseadas no cargo (bolinha)
+            let dotColor = 'bg-slate-300';
+            if (item.role === 'CERIMONIARIO') dotColor = 'bg-gray-800';
+            else if (item.role === 'MIRIM') dotColor = 'bg-sky-400';
+            else if (item.role === 'COROINHA') dotColor = 'bg-red-500';
+
+            // Estilos para destacar se foi escalado muito ou pouco
+            let schedClass = "font-bold text-slate-700";
+            if (item.scheduled === 0) schedClass = "text-red-400 font-medium";
+            else if (item.scheduled > 2) schedClass = "text-blue-600 font-bold";
+
+            tr.innerHTML = `
+                <td class="p-3 text-center text-slate-400 font-mono text-xs border-r border-slate-100 bg-slate-50/50">
+                    ${index + 1}
+                </td>
+                <td class="p-3 font-medium text-slate-700 flex items-center gap-2">
+                    <div class="w-2 h-2 rounded-full ${dotColor}" title="${item.role}"></div>
+                    ${item.name}
+                </td>
+                <td class="p-3 text-center text-slate-500 font-mono">${item.available}</td>
+                <td class="p-3 text-center ${schedClass} font-mono">${item.scheduled}</td>
+            `;
+            summaryTableBody.appendChild(tr);
+        });
+    };
+
+    // Toggle do painel de resumo
+    btnToggleSummary.addEventListener('click', () => {
+        const isHidden = summaryContent.classList.contains('hidden');
         if (isHidden) {
-            warningsContent.classList.remove('hidden');
-            iconChevron.style.transform = 'rotate(180deg)';
+            summaryContent.classList.remove('hidden');
+            summaryChevron.style.transform = 'rotate(180deg)';
         } else {
-            warningsContent.classList.add('hidden');
-            iconChevron.style.transform = 'rotate(0deg)';
+            summaryContent.classList.add('hidden');
+            summaryChevron.style.transform = 'rotate(0deg)';
         }
     });
+
+    // Ordenação do Resumo (Delegation)
+    document.querySelector('#summary-content thead').addEventListener('click', (e) => {
+        const th = e.target.closest('th');
+        if (!th) return;
+        
+        // Se clicar no #, ignora ou ordena pelo index original (opcional, aqui ignora)
+        if(!th.dataset.sort) return;
+
+        const key = th.dataset.sort;
+        if (summarySort.key === key) {
+            summarySort.dir = summarySort.dir === 'asc' ? 'desc' : 'asc';
+        } else {
+            summarySort.key = key;
+            summarySort.dir = 'asc'; // padrão asc para nova coluna
+        }
+        renderSummaryTable();
+    });
+
+
+    // --- GERAÇÃO DA ESCALA (ALGORITMO MELHORADO PARA BALANCEAMENTO) ---
 
     const generate = () => {
         if(respostas.length === 0) return alert("Faltam as respostas! Selecione um mês válido.");
         const ignore = ['CARIMBO', 'FUNÇÃO', 'NOME', 'OBSERVAÇÕES', 'OBS', 'EMAIL', 'E-MAIL', 'TELEFONE', 'FUNÃ'];
-        const headers = Object.keys(respostas[0]).filter(k => !ignore.some(i => k.toUpperCase().includes(i)));
+        let headers = Object.keys(respostas[0]).filter(k => !ignore.some(i => k.toUpperCase().includes(i)));
         
         const newSched = {};
-        const assignedTotal = new Set();
-        let allValidCandidates = []; 
+        
+        // NOVO: Mapa de contagem de uso em tempo real (para balanceamento)
+        const realtimeUsage = {}; 
 
-        allValidCandidates = prepareAllCandidates();
+        let allValidCandidates = prepareAllCandidates();
+        
+        // Inicializa contadores com 0
+        allValidCandidates.forEach(c => realtimeUsage[c.norm] = 0);
+
+        // --- PASSO 0: ORDENAR EVENTOS POR ESCASSEZ ---
+        // Missas onde poucas pessoas podem ir devem ser preenchidas PRIMEIRO.
+        // Isso evita que os "fominhas" (que podem ir em tudo) peguem as vagas fáceis antes,
+        // deixando as vagas difíceis vazias ou desbalanceadas.
+        headers.sort((a, b) => {
+            const countA = allValidCandidates.filter(c => c.event === a).length;
+            const countB = allValidCandidates.filter(c => c.event === b).length;
+            return countA - countB; // Menos candidatos -> Processa primeiro
+        });
 
         headers.forEach(eventCol => {
             newSched[eventCol] = {};
             const assignedInThisEvent = new Set();
 
             let candidates = allValidCandidates.filter(c => c.event === eventCol);
-
+            
+            // Inicializa arrays de slots
             candidates.forEach(c => c.slots.forEach(s => {
                 if(!newSched[eventCol][s]) newSched[eventCol][s] = [];
             }));
 
-            // Ordena candidatos
+            // --- PASSO 1: REORDENAR CANDIDATOS POR NECESSIDADE DE VAGA ---
+            // Embaralha levemente para que empates não sejam decididos alfabeticamente
+            candidates.sort(() => Math.random() - 0.5);
+
+            // Ordena PRINCIPALMENTE por quem serviu menos até agora
             candidates.sort((a, b) => {
-                // Tem irmão?
+                const usageA = realtimeUsage[a.norm];
+                const usageB = realtimeUsage[b.norm];
+                
+                // 1. Quem serviu menos tem prioridade TOTAL
+                if (usageA !== usageB) return usageA - usageB;
+                
+                // 2. Prioridade para irmãos (se um deles tem baixa frequencia, puxa o outro)
                 if (a.siblings.length > 0 && b.siblings.length === 0) return -1;
                 if (a.siblings.length === 0 && b.siblings.length > 0) return 1;
-                // Cargo
-                if (a.role === 'CERIMONIARIO' && b.role !== 'CERIMONIARIO') return -1;
-                if (a.role !== 'CERIMONIARIO' && b.role === 'CERIMONIARIO') return 1;
-                return a.slots.length - b.slots.length;
+
+                // 3. Critério de Cargo
+                const roles = {'CERIMONIARIO': 1, 'COROINHA': 2, 'MIRIM': 3};
+                return (roles[a.role] || 4) - (roles[b.role] || 4);
             });
 
             for (const cand of candidates) {
+                // Se já foi alocado neste evento (mesmo dia), pula
                 if(assignedInThisEvent.has(cand.norm)) continue;
+                
                 let bestSlot = null;
-                let bestScore = -9999; 
+                let bestScore = -Infinity; 
 
                 for (const slot of cand.slots) {
                     if (!newSched[eventCol][slot]) continue; 
@@ -455,24 +581,35 @@ document.addEventListener('DOMContentLoaded', () => {
                     if (!isCapela && currentTotal >= totalMax) continue;
 
                     let score = 0;
+                    const myUsage = realtimeUsage[cand.norm];
 
-                    // --- PRIORIDADE MÁXIMA E ABSOLUTA PARA CAPELA ---
-                    // Se o jovem marcou Capela, ele ganha 5000 pontos. Isso vence qualquer outro critério.
-                    if (isCapela) score += 5000;
+                    // --- SISTEMA DE PONTUAÇÃO (BALANCEAMENTO) ---
 
-                    if (!assignedTotal.has(cand.norm)) score += 200;
-                    
+                    // 1. Capela é prioridade absoluta (sempre vence)
+                    if (isCapela) score += 100000;
+
+                    // 2. Fator de EQUILÍBRIO (CRÍTICO)
+                    // Subtrai MUITOS pontos para cada vez que a pessoa já serviu.
+                    // Isso garante que alguém com 0 usos passe na frente de alguém com 4 usos.
+                    score -= (myUsage * 5000); 
+
+                    // 3. Quotas de Função
                     const countRole = currentList.filter(p => p.role === cand.role).length;
                     const roleLimit = quotas[cand.role] || 3;
-                    if (countRole < roleLimit) score += 50; 
-                    else score -= 10; 
+                    if (countRole < roleLimit) score += 500; // Peso para respeitar mix
+                    else score -= 200; // Penalidade se já tem muitos desse cargo
                     
+                    // 4. Irmãos juntos (GARANTIA DE NÃO SEPARAÇÃO)
+                    // Se o irmão já está no slot, o bonus deve ser MAIOR que qualquer penalidade de uso.
+                    // Max penalidade de uso ~ 5 * 5000 = 25000.
+                    // Bonus deve ser > 25000.
                     if (cand.siblings.length > 0) {
                         const siblingsInSlot = currentList.filter(p => cand.siblings.includes(p.norm));
-                        if (siblingsInSlot.length > 0) score += 100;
+                        if (siblingsInSlot.length > 0) score += 40000; // AUMENTADO PARA VENCER O BALANCEAMENTO
                     }
                     
-                    score -= (currentTotal * 2);
+                    // 5. Preferir slots mais vazios levemente
+                    score -= (currentTotal * 10);
                     
                     if (score > bestScore) {
                         bestScore = score;
@@ -480,17 +617,29 @@ document.addEventListener('DOMContentLoaded', () => {
                     }
                 }
                 
+                // Só aloca se o slot for válido
                 if(bestSlot) {
                     newSched[eventCol][bestSlot].push(cand);
                     assignedInThisEvent.add(cand.norm);
-                    assignedTotal.add(cand.norm);
+                    realtimeUsage[cand.norm]++; // ATUALIZA USO IMEDIATAMENTE PARA A PRÓXIMA ITERAÇÃO
                 }
             }
         });
 
         schedule = newSched;
+        // Salva mapa de uso final para alertas (opcional, mas o generateAlerts recalcula)
         if (activeMonth) localStorage.setItem(`coroinhas_schedule_${activeMonth}`, JSON.stringify(schedule));
+        
         renderSchedule();
+        
+        // Gera o conjunto final de quem foi escalado
+        const assignedTotal = new Set();
+        Object.values(schedule).forEach(slots => {
+            Object.values(slots).forEach(people => {
+                people.forEach(p => assignedTotal.add(p.norm));
+            });
+        });
+        
         generateAlerts(allValidCandidates, assignedTotal, schedule);
     };
 
