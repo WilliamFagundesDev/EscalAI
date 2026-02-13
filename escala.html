@@ -60,8 +60,24 @@
             .print-only { display: block !important; }
             .page-break { page-break-inside: avoid; }
             body { background: white; }
-            #alerts-container, #summary-section { display: none !important; }
+            
+            /* Esconde alertas por padrão na impressão */
+            #alerts-container { display: none !important; }
+
+            /* Lógica de Impressão Seletiva via Classes no Body */
+            body.print-mode-summary #schedule-container { display: none !important; }
+            body.print-mode-summary #summary-section { display: block !important; border: none !important; shadow: none !important; }
+            body.print-mode-summary #summary-content { display: block !important; }
+            body.print-mode-summary #btn-toggle-summary { display: none !important; }
+            /* Garante que o título do resumo apareça no topo ao imprimir resumo */
+            body.print-mode-summary .summary-print-header { display: block !important; }
+
+            body.print-mode-schedule #summary-section { display: none !important; }
+            body.print-mode-schedule #schedule-container { display: block !important; }
         }
+
+        /* Título extra para o resumo ao imprimir */
+        .summary-print-header { display: none; }
     </style>
 </head>
 <body>
@@ -81,21 +97,27 @@
                 <div class="h-8 w-px bg-slate-200 mx-2 hidden md:block"></div>
                 
                 <div class="flex items-center gap-2">
-                    <span class="text-slate-500 font-bold uppercase text-xs">Máx. Missa:</span>
+                    <span class="text-slate-500 font-bold uppercase text-xs">Máx. Total:</span>
                     <button id="btn-dec" class="w-8 h-8 bg-slate-100 rounded font-bold text-slate-600 hover:bg-slate-200">-</button>
-                    <span id="config-val" class="font-bold text-xl w-6 text-center text-slate-700">3</span>
+                    <span id="config-val" class="font-bold text-xl w-6 text-center text-slate-700">8</span>
                     <button id="btn-inc" class="w-8 h-8 bg-slate-100 rounded font-bold text-slate-600 hover:bg-slate-200">+</button>
                 </div>
             </div>
             
-            <div class="flex gap-2 w-full md:w-auto">
+            <div class="flex flex-wrap gap-2 w-full md:w-auto">
                 <button id="btn-generate" class="flex-1 md:flex-none bg-blue-600 text-white px-6 py-2 rounded-lg font-bold hover:bg-blue-700 shadow-md transition-transform hover:scale-105">
                     Gerar Escala
                 </button>
-                <button onclick="window.print()" class="bg-white border border-slate-300 text-slate-700 px-4 py-2 rounded-lg hover:bg-slate-50 font-medium">
-                    Imprimir
-                </button>
-                <!-- Botão de Reset -->
+                <div class="flex gap-1">
+                    <button id="btn-print-summary" class="bg-white border border-slate-300 text-slate-700 px-3 py-2 rounded-lg hover:bg-slate-50 font-medium text-sm flex items-center gap-1">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" /></svg>
+                        Imprimir Resumo
+                    </button>
+                    <button id="btn-print-schedule" class="bg-slate-800 text-white px-3 py-2 rounded-lg hover:bg-slate-900 font-medium text-sm flex items-center gap-1">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" /></svg>
+                        Imprimir Escala
+                    </button>
+                </div>
                 <button id="btn-reset-all" class="bg-red-50 border border-red-200 text-red-600 px-4 py-2 rounded-lg hover:bg-red-100 font-medium transition-colors flex items-center gap-1" title="Apagar tudo e voltar ao início">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -107,25 +129,28 @@
 
         <!-- AREA DE ALERTAS -->
         <div id="alerts-container" class="no-print space-y-4 mb-8 hidden">
-            <!-- Alertas Críticos (Sempre visíveis se houver) -->
             <div id="critical-alerts-section" class="hidden">
                 <div class="bg-red-50 border border-red-200 rounded-xl p-4">
                     <h3 class="font-bold text-red-800 mb-3 flex items-center gap-2">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd" /></svg>
                         Não Alocados (Crítico)
                     </h3>
-                    <div id="alerts-critical-grid" class="grid gap-2 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
-                        <!-- Injetado via JS -->
-                    </div>
+                    <div id="alerts-critical-grid" class="grid gap-2 grid-cols-1 md:grid-cols-2 lg:grid-cols-3"></div>
                 </div>
             </div>
         </div>
 
-        <!-- NOVO: RESUMO DA ESCALA (Substituindo Alertas de Dobra) -->
-        <div id="summary-section" class="no-print mb-8 hidden">
+        <!-- NOVO: RESUMO DA ESCALA -->
+        <div id="summary-section" class="mb-8 hidden">
+            <!-- Cabeçalho visível apenas na impressão do resumo -->
+            <div class="summary-print-header mb-6 text-center border-b-2 border-slate-800 pb-4">
+                <h2 class="text-2xl font-bold uppercase">Resumo de Alocação</h2>
+                <p id="summary-print-month" class="text-slate-600 font-bold mt-1"></p>
+            </div>
+
             <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
                 <!-- Cabeçalho Clickável -->
-                <button id="btn-toggle-summary" class="w-full flex items-center justify-between p-4 bg-slate-50 hover:bg-slate-100 transition-colors text-left border-b border-slate-200">
+                <button id="btn-toggle-summary" class="no-print w-full flex items-center justify-between p-4 bg-slate-50 hover:bg-slate-100 transition-colors text-left border-b border-slate-200">
                     <div class="flex items-center gap-2">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
@@ -139,28 +164,26 @@
                 
                 <!-- Conteúdo (Tabela) -->
                 <div id="summary-content" class="hidden">
-                    <div class="max-h-96 overflow-y-auto">
+                    <div class="max-h-96 md:max-h-[600px] overflow-y-auto print:max-h-none">
                         <table class="w-full text-left border-collapse">
-                            <thead class="bg-slate-100 text-slate-500 text-xs uppercase font-bold tracking-wider sticky top-0 z-10">
+                            <thead class="bg-slate-100 text-slate-500 text-xs uppercase font-bold tracking-wider sticky top-0 z-10 print:static">
                                 <tr>
                                     <th class="p-3 border-b text-center w-12 border-r border-slate-200 select-none text-slate-400">#</th>
                                     <th class="p-3 border-b cursor-pointer hover:bg-slate-200 transition-colors select-none" data-sort="name">
-                                        Nome <span class="text-[10px] ml-1 opacity-50">▼▲</span>
+                                        Nome <span class="no-print text-[10px] ml-1 opacity-50">▼▲</span>
                                     </th>
                                     <th class="p-3 border-b text-center cursor-pointer hover:bg-slate-200 transition-colors select-none w-32" data-sort="available">
-                                        Disp. <span class="text-[10px] ml-1 opacity-50">▼▲</span>
+                                        Disp. <span class="no-print text-[10px] ml-1 opacity-50">▼▲</span>
                                     </th>
                                     <th class="p-3 border-b text-center cursor-pointer hover:bg-slate-200 transition-colors select-none w-32" data-sort="scheduled">
-                                        Escalado <span class="text-[10px] ml-1 opacity-50">▼▲</span>
+                                        Escalado <span class="no-print text-[10px] ml-1 opacity-50">▼▲</span>
                                     </th>
                                 </tr>
                             </thead>
-                            <tbody id="summary-table-body" class="divide-y divide-slate-100 text-sm text-slate-700">
-                                <!-- JS Popula aqui -->
-                            </tbody>
+                            <tbody id="summary-table-body" class="divide-y divide-slate-100 text-sm text-slate-700"></tbody>
                         </table>
                     </div>
-                    <div class="p-2 bg-slate-50 text-xs text-center text-slate-400 border-t border-slate-200">
+                    <div class="p-2 bg-slate-50 text-xs text-center text-slate-400 border-t border-slate-200 no-print">
                         Clique nos títulos para ordenar
                     </div>
                 </div>
@@ -181,24 +204,15 @@
                 <h3 class="font-bold text-slate-800 text-lg">Adicionar Pessoa</h3>
                 <button id="btn-close-modal" class="text-slate-400 hover:text-slate-600 font-bold text-2xl">&times;</button>
             </div>
-            
             <div class="p-4 space-y-4">
                 <div class="bg-blue-50 p-3 rounded-lg border border-blue-100 text-sm text-blue-800">
-                    Adicionando em: <strong id="modal-context-info">DOMINGO - 10h</strong>
+                    Adicionando em: <strong id="modal-context-info">...</strong>
                 </div>
-
                 <div class="relative">
                     <input type="text" id="add-search-input" placeholder="Digite o nome para buscar..." 
                         class="w-full p-3 border border-slate-300 rounded-lg outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 uppercase font-medium">
-                    <div class="absolute right-3 top-3 text-slate-400">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                        </svg>
-                    </div>
                 </div>
-
                 <div class="flex-1 overflow-y-auto border border-slate-200 rounded-lg min-h-[200px] max-h-[300px] bg-slate-50" id="add-results-list">
-                    <!-- Lista de resultados -->
                     <div class="p-8 text-center text-slate-400 text-sm">Digite para pesquisar no cadastro...</div>
                 </div>
             </div>

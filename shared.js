@@ -136,9 +136,9 @@ window.calculateSiblings = (cadastroData, overrides) => {
 // Renderiza o Cabeçalho
 window.renderHeader = (activeId) => {
     const menuItems = [
-        { id: 'index', label: '1. Início & Upload', link: 'index.html' },
-        { id: 'cadastro', label: '2. Gestão de Cadastro', link: 'cadastro.html' },
-        { id: 'escala', label: '3. Gerar Escala', link: 'escala.html' }
+        { id: 'index', label: 'Início & Upload', link: 'index.html' },
+        { id: 'cadastro', label: 'Gestão de Cadastro', link: 'cadastro.html' },
+        { id: 'escala', label: 'Gerar Escala', link: 'escala.html' }
     ];
 
     const navHtml = menuItems.map(item => `
