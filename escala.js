@@ -37,9 +37,21 @@ document.addEventListener('DOMContentLoaded', () => {
     const summaryChevron = document.getElementById('summary-chevron');
     const summaryPrintMonthEl = document.getElementById('summary-print-month');
 
+    // Elementos da Busca Tipo Ctrl+F
+    const searchInput = document.getElementById('page-search-input');
+    const searchCounter = document.getElementById('page-search-counter');
+    const btnSearchNext = document.getElementById('btn-search-next');
+    const btnSearchPrev = document.getElementById('btn-search-prev');
+    const btnSearchClose = document.getElementById('btn-search-close');
+    const floatingSearchBar = document.getElementById('floating-search-bar');
+    
+    // Estado da Busca
+    let searchMatches = [];
+    let currentSearchIndex = -1;
+    let lastSearchTerm = '';
+
     // Botões
     const btnResetAll = document.getElementById('btn-reset-all');
-    const btnExport = document.getElementById('btn-export');
     const btnPrintSummary = document.getElementById('btn-print-summary');
     const btnPrintSchedule = document.getElementById('btn-print-schedule');
 
@@ -81,13 +93,124 @@ document.addEventListener('DOMContentLoaded', () => {
         return getSlotCategory(slotName) !== 'MAIN';
     };
 
+    // --- FUNÇÕES DE BUSCA (CTRL + F) ---
+    const clearSearchHighlights = () => {
+        const els = document.querySelectorAll('.searchable-name');
+        els.forEach(el => {
+            if (el.dataset.originalName) {
+                el.innerHTML = el.dataset.originalName;
+            }
+        });
+        searchMatches = [];
+        currentSearchIndex = -1;
+        searchCounter.innerText = '0/0';
+    };
+
+    const performSearch = (direction = 0) => {
+        const term = searchInput.value.trim().toUpperCase();
+
+        if (!term) {
+            clearSearchHighlights();
+            lastSearchTerm = '';
+            return;
+        }
+
+        // Se for um novo termo, recalcula os resultados
+        if (term !== lastSearchTerm) {
+            clearSearchHighlights();
+            lastSearchTerm = term;
+            const els = document.querySelectorAll('.searchable-name');
+            searchMatches = [];
+
+            els.forEach(el => {
+                const original = el.dataset.originalName || el.innerText;
+                el.dataset.originalName = original; 
+
+                const upperOriginal = original.toUpperCase();
+                const index = upperOriginal.indexOf(term);
+
+                if (index > -1) {
+                    const before = original.substring(0, index);
+                    const matchText = original.substring(index, index + term.length);
+                    const after = original.substring(index + term.length);
+
+                    el.innerHTML = `${before}<span class="highlight-match">${matchText}</span>${after}`;
+                    searchMatches.push(el);
+                }
+            });
+            currentSearchIndex = searchMatches.length > 0 ? 0 : -1;
+        } else {
+            // Navegação (Próximo/Anterior)
+            if (searchMatches.length > 0 && direction !== 0) {
+                currentSearchIndex += direction;
+                if (currentSearchIndex >= searchMatches.length) currentSearchIndex = 0;
+                if (currentSearchIndex < 0) currentSearchIndex = searchMatches.length - 1;
+            }
+        }
+
+        // Atualização da Interface
+        if (searchMatches.length > 0) {
+            searchCounter.innerText = `${currentSearchIndex + 1}/${searchMatches.length}`;
+
+            // Resetar classes
+            document.querySelectorAll('.highlight-active').forEach(el => {
+                el.className = 'highlight-match';
+            });
+
+            // Definir o match ativo e scrollar até ele
+            const activeMatch = searchMatches[currentSearchIndex];
+            const span = activeMatch.querySelector('.highlight-match');
+            if (span) {
+                span.className = 'highlight-active';
+                activeMatch.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        } else {
+            searchCounter.innerText = '0/0';
+        }
+    };
+
+    // Eventos da Busca
+    searchInput.addEventListener('input', () => performSearch(0));
+    
+    searchInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            performSearch(e.shiftKey ? -1 : 1);
+        }
+    });
+
+    btnSearchNext.addEventListener('click', () => performSearch(1));
+    btnSearchPrev.addEventListener('click', () => performSearch(-1));
+    
+    btnSearchClose.addEventListener('click', () => {
+        searchInput.value = '';
+        clearSearchHighlights();
+        // Opcional: Ocultar a barra, porém o usuário quer fixa. 
+        // Descomente a linha abaixo se quiser que ela feche ao clicar no X.
+        // floatingSearchBar.classList.add('hidden');
+    });
+
+    // Interceptação global do Ctrl+F
+    window.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+            e.preventDefault();
+            floatingSearchBar.classList.remove('hidden');
+            searchInput.focus();
+            searchInput.select();
+        }
+        if (e.key === 'Escape') {
+            // Se quiser fechar a barra com Esc
+            // floatingSearchBar.classList.add('hidden');
+            searchInput.blur();
+        }
+    });
+
     // --- FUNÇÕES DE IMPRESSÃO ---
 
     const preparePrint = (mode) => {
         document.body.classList.remove('print-mode-summary', 'print-mode-schedule');
         document.body.classList.add(`print-mode-${mode}`);
         
-        // Se for imprimir resumo, garante que o texto do mês esteja lá
         if (mode === 'summary' && activeMonth) {
             const parts = activeMonth.split('-');
             summaryPrintMonthEl.innerText = `Referência: ${parts[1]}/${parts[0]}`;
@@ -136,7 +259,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
-    // --- FUNÇÃO DE MATCH DE NOMES (MELHORADA) ---
+    // --- FUNÇÃO DE MATCH DE NOMES ---
     const findBestNameMatch = (responseName, cadastroNames) => {
         if (!responseName) return null;
         const normResponse = window.normalizeName(responseName);
@@ -464,7 +587,20 @@ document.addEventListener('DOMContentLoaded', () => {
                     }
                 }
             }
-            peopleHtml += `<div class="relative group border border-slate-200 p-2 rounded-lg flex gap-3 bg-white print:border-slate-400 shadow-sm hover:shadow-md transition-all"><div class="tooltip-availability">Disponibilidade: ${p.slots.join(', ') || 'Não informado'}</div><div class="w-1.5 self-stretch rounded-full ${roleColor(p.role)} print:bg-black"></div><div class="flex-1 min-w-0"><div class="font-bold text-sm text-slate-800 leading-tight">${p.name}</div><div class="flex flex-wrap items-center gap-1 mt-1"><span class="text-[10px] uppercase font-bold text-slate-500 bg-slate-100 px-1.5 rounded">${p.role}</span><span class="text-[10px] font-bold text-slate-600 bg-white border border-slate-200 px-1.5 rounded shadow-sm">${freqMap[p.norm] || 0}x</span>${alertSib ? '<span class="text-[10px] text-amber-700 bg-amber-50 px-1.5 rounded border border-amber-200 font-bold flex items-center gap-1">⚠️ SEPARADO</span>' : ''}${p.obs ? `<span class="text-[10px] text-blue-600 bg-blue-50 px-1.5 rounded truncate max-w-full border border-blue-100" title="${p.obs}">OBS</span>` : ''}</div></div><button data-evt="${evtName}" data-slot="${slotName}" data-idx="${idx}" class="btn-remove text-red-400 hover:text-red-600 hover:bg-red-50 p-1 rounded opacity-0 group-hover:opacity-100 transition-all absolute top-1 right-1 no-print font-bold">×</button></div>`;
+            peopleHtml += `<div class="relative group border border-slate-200 p-2 rounded-lg flex gap-3 bg-white print:border-slate-400 shadow-sm hover:shadow-md transition-all">
+                <div class="tooltip-availability">Disponibilidade: ${p.slots.join(', ') || 'Não informado'}</div>
+                <div class="w-1.5 self-stretch rounded-full ${roleColor(p.role)} print:bg-black"></div>
+                <div class="flex-1 min-w-0">
+                    <div class="searchable-name font-bold text-sm text-slate-800 leading-tight" data-original-name="${p.name}">${p.name}</div>
+                    <div class="flex flex-wrap items-center gap-1 mt-1">
+                        <span class="text-[10px] uppercase font-bold text-slate-500 bg-slate-100 px-1.5 rounded">${p.role}</span>
+                        <span class="text-[10px] font-bold text-slate-600 bg-white border border-slate-200 px-1.5 rounded shadow-sm">${freqMap[p.norm] || 0}x</span>
+                        ${alertSib ? '<span class="text-[10px] text-amber-700 bg-amber-50 px-1.5 rounded border border-amber-200 font-bold flex items-center gap-1">⚠️ SEPARADO</span>' : ''}
+                        ${p.obs ? `<span class="text-[10px] text-blue-600 bg-blue-50 px-1.5 rounded truncate max-w-full border border-blue-100" title="${p.obs}">OBS</span>` : ''}
+                    </div>
+                </div>
+                <button data-evt="${evtName}" data-slot="${slotName}" data-idx="${idx}" class="btn-remove text-red-400 hover:text-red-600 hover:bg-red-50 p-1 rounded opacity-0 group-hover:opacity-100 transition-all absolute top-1 right-1 no-print font-bold">×</button>
+            </div>`;
         });
         const emptySlots = isCapela ? 0 : Math.max(0, totalMax - people.length);
         for(let i=0; i<emptySlots; i++) peopleHtml += `<div data-evt="${evtName}" data-slot="${slotName}" class="btn-add-manual cursor-pointer hover:bg-slate-50 border border-dashed border-slate-300 hover:border-blue-400 hover:text-blue-500 transition-colors rounded-lg p-2 text-center text-xs text-slate-300 select-none no-print flex items-center justify-center group"><span class="group-hover:hidden">VAGA LIVRE</span><span class="hidden group-hover:inline font-bold">+ ADICIONAR</span></div>`;
@@ -501,6 +637,13 @@ document.addEventListener('DOMContentLoaded', () => {
         if (hasSaoJose) container.innerHTML += `<div class="mt-12 page-break-before"><h2 class="text-xl font-bold text-blue-700 mb-4 border-b border-blue-200 pb-2 flex items-center gap-2"><span class="bg-blue-600 w-2 h-6 rounded"></span>Capela São José Operário</h2>${saoJoseHtml}</div>`;
         if (hasAparecida) container.innerHTML += `<div class="mt-12 page-break-before"><h2 class="text-xl font-bold text-emerald-700 mb-4 border-b border-emerald-200 pb-2 flex items-center gap-2"><span class="bg-emerald-600 w-2 h-6 rounded"></span>Capela N. S. Aparecida</h2>${aparecidaHtml}</div>`;
         if (hasOtherCapelas) container.innerHTML += `<div class="mt-12 page-break-before"><h2 class="text-xl font-bold text-gray-700 mb-4 border-b border-gray-200 pb-2 flex items-center gap-2"><span class="bg-gray-600 w-2 h-6 rounded"></span>Outras Capelas</h2>${otherCapelasHtml}</div>`;
+        
+        // Se já havia uma busca em andamento, nós precisamos reativar após renderizar 
+        // a nova árvore DOM, para os nomes da busca não se perderem se alguém remover/adicionar cards
+        if (searchInput.value) {
+            lastSearchTerm = ''; // Força o recalculo do query selector
+            performSearch(0);
+        }
     };
 
     const openAddModal = (evt, slot) => {
