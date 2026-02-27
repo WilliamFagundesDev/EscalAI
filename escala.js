@@ -115,7 +115,6 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        // Se for um novo termo, recalcula os resultados
         if (term !== lastSearchTerm) {
             clearSearchHighlights();
             lastSearchTerm = term;
@@ -140,7 +139,6 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             currentSearchIndex = searchMatches.length > 0 ? 0 : -1;
         } else {
-            // Navegação (Próximo/Anterior)
             if (searchMatches.length > 0 && direction !== 0) {
                 currentSearchIndex += direction;
                 if (currentSearchIndex >= searchMatches.length) currentSearchIndex = 0;
@@ -148,16 +146,13 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
-        // Atualização da Interface
         if (searchMatches.length > 0) {
             searchCounter.innerText = `${currentSearchIndex + 1}/${searchMatches.length}`;
 
-            // Resetar classes
             document.querySelectorAll('.highlight-active').forEach(el => {
                 el.className = 'highlight-match';
             });
 
-            // Definir o match ativo e scrollar até ele
             const activeMatch = searchMatches[currentSearchIndex];
             const span = activeMatch.querySelector('.highlight-match');
             if (span) {
@@ -169,7 +164,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
-    // Eventos da Busca
     searchInput.addEventListener('input', () => performSearch(0));
     
     searchInput.addEventListener('keydown', (e) => {
@@ -185,12 +179,8 @@ document.addEventListener('DOMContentLoaded', () => {
     btnSearchClose.addEventListener('click', () => {
         searchInput.value = '';
         clearSearchHighlights();
-        // Opcional: Ocultar a barra, porém o usuário quer fixa. 
-        // Descomente a linha abaixo se quiser que ela feche ao clicar no X.
-        // floatingSearchBar.classList.add('hidden');
     });
 
-    // Interceptação global do Ctrl+F
     window.addEventListener('keydown', (e) => {
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
             e.preventDefault();
@@ -199,8 +189,6 @@ document.addEventListener('DOMContentLoaded', () => {
             searchInput.select();
         }
         if (e.key === 'Escape') {
-            // Se quiser fechar a barra com Esc
-            // floatingSearchBar.classList.add('hidden');
             searchInput.blur();
         }
     });
@@ -599,12 +587,16 @@ document.addEventListener('DOMContentLoaded', () => {
                         ${p.obs ? `<span class="text-[10px] text-blue-600 bg-blue-50 px-1.5 rounded truncate max-w-full border border-blue-100" title="${p.obs}">OBS</span>` : ''}
                     </div>
                 </div>
-                <button data-evt="${evtName}" data-slot="${slotName}" data-idx="${idx}" class="btn-remove text-red-400 hover:text-red-600 hover:bg-red-50 p-1 rounded opacity-0 group-hover:opacity-100 transition-all absolute top-1 right-1 no-print font-bold">×</button>
+                <button data-evt="${evtName.replace(/"/g, '&quot;')}" data-slot="${slotName.replace(/"/g, '&quot;')}" data-idx="${idx}" class="btn-remove text-red-400 hover:text-red-600 hover:bg-red-50 p-1 rounded opacity-0 group-hover:opacity-100 transition-all absolute top-1 right-1 no-print font-bold">×</button>
             </div>`;
         });
         const emptySlots = isCapela ? 0 : Math.max(0, totalMax - people.length);
-        for(let i=0; i<emptySlots; i++) peopleHtml += `<div data-evt="${evtName}" data-slot="${slotName}" class="btn-add-manual cursor-pointer hover:bg-slate-50 border border-dashed border-slate-300 hover:border-blue-400 hover:text-blue-500 transition-colors rounded-lg p-2 text-center text-xs text-slate-300 select-none no-print flex items-center justify-center group"><span class="group-hover:hidden">VAGA LIVRE</span><span class="hidden group-hover:inline font-bold">+ ADICIONAR</span></div>`;
-        if (isCapela || people.length >= totalMax) peopleHtml += `<div data-evt="${evtName}" data-slot="${slotName}" class="btn-add-manual cursor-pointer hover:bg-blue-50 border border-dashed border-blue-200 hover:border-blue-400 text-blue-400 transition-colors rounded-lg p-2 text-center text-xs select-none no-print flex items-center justify-center font-bold">+ ADICIONAR</div>`;
+        const safeEvtName = evtName.replace(/"/g, '&quot;');
+        const safeSlotName = slotName.replace(/"/g, '&quot;');
+        
+        for(let i=0; i<emptySlots; i++) peopleHtml += `<div data-evt="${safeEvtName}" data-slot="${safeSlotName}" class="btn-add-manual cursor-pointer hover:bg-slate-50 border border-dashed border-slate-300 hover:border-blue-400 hover:text-blue-500 transition-colors rounded-lg p-2 text-center text-xs text-slate-300 select-none no-print flex items-center justify-center group"><span class="group-hover:hidden">VAGA LIVRE</span><span class="hidden group-hover:inline font-bold">+ ADICIONAR</span></div>`;
+        
+        if (isCapela || people.length >= totalMax) peopleHtml += `<div data-evt="${safeEvtName}" data-slot="${safeSlotName}" class="btn-add-manual cursor-pointer hover:bg-blue-50 border border-dashed border-blue-200 hover:border-blue-400 text-blue-400 transition-colors rounded-lg p-2 text-center text-xs select-none no-print flex items-center justify-center font-bold">+ ADICIONAR</div>`;
         return `<div id="${targetId}" class="p-4 hover:bg-slate-50 transition-colors border-b last:border-0 border-slate-100 transition-all duration-500"><div class="flex justify-between items-center mb-3"><span class="px-3 py-1 bg-blue-100 text-blue-800 text-sm font-bold rounded print:bg-white print:text-black print:p-0 border border-blue-200 print:border-none uppercase tracking-wider">${slotName}</span><div class="text-[10px] font-bold text-slate-400 uppercase tracking-widest no-print">${people.length}${isCapela ? '' : '/' + totalMax} Alocados</div></div><div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">${peopleHtml}</div></div>`;
     };
 
@@ -638,10 +630,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (hasAparecida) container.innerHTML += `<div class="mt-12 page-break-before"><h2 class="text-xl font-bold text-emerald-700 mb-4 border-b border-emerald-200 pb-2 flex items-center gap-2"><span class="bg-emerald-600 w-2 h-6 rounded"></span>Capela N. S. Aparecida</h2>${aparecidaHtml}</div>`;
         if (hasOtherCapelas) container.innerHTML += `<div class="mt-12 page-break-before"><h2 class="text-xl font-bold text-gray-700 mb-4 border-b border-gray-200 pb-2 flex items-center gap-2"><span class="bg-gray-600 w-2 h-6 rounded"></span>Outras Capelas</h2>${otherCapelasHtml}</div>`;
         
-        // Se já havia uma busca em andamento, nós precisamos reativar após renderizar 
-        // a nova árvore DOM, para os nomes da busca não se perderem se alguém remover/adicionar cards
         if (searchInput.value) {
-            lastSearchTerm = ''; // Força o recalculo do query selector
+            lastSearchTerm = ''; 
             performSearch(0);
         }
     };
@@ -685,17 +675,39 @@ document.addEventListener('DOMContentLoaded', () => {
     btnInc.onclick = () => { totalMax++; configVal.innerText = totalMax; };
     btnDec.onclick = () => { totalMax = Math.max(1, totalMax - 1); configVal.innerText = totalMax; };
     btnGen.onclick = generate;
+    
+    // --- BOTÃO RESETAR TUDO ---
+    btnResetAll.addEventListener('click', () => {
+        if (confirm('AVISO CRÍTICO: Tem certeza que deseja APAGAR TUDO? Isso removerá permanentemente toda a base de cadastro, todos os meses de respostas e todas as escalas geradas!')) {
+            const keysToDelete = [];
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                if (key && key.startsWith('coroinhas_')) {
+                    keysToDelete.push(key);
+                }
+            }
+            keysToDelete.forEach(key => localStorage.removeItem(key));
+            window.location.href = 'index.html';
+        }
+    });
+
     monthSelect.addEventListener('change', loadData);
+
+    // --- FUNÇÃO RECUPERADA QUE DETECTA CLIQUES DE ADICIONAR E REMOVER ---
     container.addEventListener('click', (e) => {
         if(e.target.classList.contains('btn-remove')) {
             const { evt, slot, idx } = e.target.dataset;
             schedule[evt][slot].splice(idx, 1);
             localStorage.setItem(`coroinhas_schedule_${activeMonth}`, JSON.stringify(schedule));
-            renderSchedule(); regenerateAlertsOnly();
+            renderSchedule(); 
+            regenerateAlertsOnly();
         }
         const btnAdd = e.target.closest('.btn-add-manual');
-        if (btnAdd) openAddModal(btnAdd.dataset.evt, btnAdd.dataset.slot);
+        if (btnAdd) {
+            openAddModal(btnAdd.dataset.evt, btnAdd.dataset.slot);
+        }
     });
+
     populateMonthSelector();
     loadData();
 });
