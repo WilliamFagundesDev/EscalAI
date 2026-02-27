@@ -169,3 +169,91 @@ window.renderHeader = (activeId) => {
     headerEl.innerHTML = headerHtml;
     document.body.prepend(headerEl);
 };
+
+// --- ESCALA HELPERS GLOBAIS ---
+window.parseEventDateValue = (evtName) => {
+    const match = evtName.match(/(\d{2})\/(\d{2})/);
+    if (match) {
+        const day = parseInt(match[1], 10);
+        const month = parseInt(match[2], 10);
+        return month * 100 + day; 
+    }
+    return 9999; 
+};
+
+window.getSlotCategory = (slotName) => {
+    if (!slotName) return 'MAIN';
+    const s = slotName.toUpperCase();
+    if (s.includes('APARECIDA')) return 'APARECIDA';
+    if (s.includes('SÃO JOSÉ') || s.includes('SAO JOSE') || s.includes('OPERÁRIO') || s.includes('OPERARIO')) return 'SAO_JOSE';
+    if (s.includes('CAPELA')) return 'OUTRAS_CAPELAS';
+    return 'MAIN';
+};
+
+window.isCapelaSlot = (slotName) => {
+    return window.getSlotCategory(slotName) !== 'MAIN';
+};
+
+window.findBestNameMatch = (responseName, cadastroNames) => {
+    if (!responseName) return null;
+    const normResponse = window.normalizeName(responseName);
+    if (cadastroNames.includes(normResponse)) return normResponse;
+    const targetParts = normResponse.split(' ').filter(p => p.length > 2);
+    if (targetParts.length === 0) return null;
+    let bestMatch = null;
+    let maxScore = 0;
+    cadastroNames.forEach(cadName => {
+        const cadParts = cadName.split(' ').filter(p => p.length > 2);
+        let matches = 0;
+        targetParts.forEach(tp => { if (cadParts.includes(tp)) matches++; });
+        const score = matches / Math.max(targetParts.length, cadParts.length);
+        const containsFull = normResponse.includes(cadName) || cadName.includes(normResponse);
+        const finalScore = containsFull ? Math.max(score, 0.8) : score;
+        if (finalScore > 0.6 && finalScore > maxScore) {
+            maxScore = finalScore;
+            bestMatch = cadName;
+        }
+    });
+    return bestMatch;
+};
+
+window.deepFixEncoding = (data) => {
+    if (Array.isArray(data)) return data.map(item => window.deepFixEncoding(item));
+    else if (typeof data === 'object' && data !== null) {
+        const newObj = {};
+        Object.keys(data).forEach(key => {
+            const fixedKey = window.fixEncoding(key);
+            newObj[fixedKey] = window.deepFixEncoding(data[key]);
+        });
+        return newObj;
+    } else if (typeof data === 'string') return window.fixEncoding(data);
+    return data;
+};
+
+window.scrollToSlot = (targetId) => {
+    const el = document.getElementById(targetId);
+    if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.classList.add('ring-4', 'ring-yellow-300', 'bg-yellow-50');
+        setTimeout(() => {
+            el.classList.remove('ring-4', 'ring-yellow-300', 'bg-yellow-50');
+        }, 2500);
+    } else {
+        alert('Este horário não foi encontrado na escala gerada.');
+    }
+};
+
+window.toggleAlertDetails = (id) => {
+    const el = document.getElementById(id);
+    const icon = document.getElementById('icon-' + id);
+    if(el) {
+        const isHidden = el.classList.contains('hidden');
+        if (isHidden) {
+            el.classList.remove('hidden');
+            if(icon) icon.innerText = '▲';
+        } else {
+            el.classList.add('hidden');
+            if(icon) icon.innerText = '▼';
+        }
+    }
+};

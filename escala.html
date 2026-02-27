@@ -153,18 +153,25 @@
             </div>
 
             <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
-                <!-- Cabeçalho Clickável -->
-                <button id="btn-toggle-summary" class="no-print w-full flex items-center justify-between p-4 bg-slate-50 hover:bg-slate-100 transition-colors text-left border-b border-slate-200">
-                    <div class="flex items-center gap-2">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+                <!-- Cabeçalho Clickável com Botão de Copiar -->
+                <div class="no-print flex items-center justify-between bg-slate-50 border-b border-slate-200 pr-4">
+                    <button id="btn-toggle-summary" class="flex-1 flex items-center justify-between p-4 hover:bg-slate-100 transition-colors text-left outline-none">
+                        <div class="flex items-center gap-2">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+                            </svg>
+                            <span class="font-bold text-slate-700">Resumo de Alocação</span>
+                        </div>
+                        <svg id="summary-chevron" class="h-5 w-5 text-slate-400 transform transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
                         </svg>
-                        <span class="font-bold text-slate-700">Resumo de Alocação</span>
-                    </div>
-                    <svg id="summary-chevron" class="h-5 w-5 text-slate-400 transform transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                    </svg>
-                </button>
+                    </button>
+                    
+                    <button id="btn-copy-missing" class="ml-2 px-3 py-1.5 text-xs font-bold bg-white border border-slate-300 text-slate-700 rounded-lg shadow-sm hover:bg-blue-50 hover:text-blue-700 hover:border-blue-300 flex items-center gap-1 transition-all whitespace-nowrap" title="Copiar nomes para o WhatsApp">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" /></svg>
+                        Copiar Faltantes
+                    </button>
+                </div>
                 
                 <!-- Conteúdo (Tabela) -->
                 <div id="summary-content" class="hidden">

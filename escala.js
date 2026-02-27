@@ -1,6 +1,13 @@
 document.addEventListener('DOMContentLoaded', () => {
     window.renderHeader('escala');
 
+    // ESTADO GLOBAL (Para que os arquivos de print/search consigam ler os dados)
+    window.escalaState = {
+        schedule: {},
+        activeMonth: '',
+        summaryData: []
+    };
+
     let schedule = {};
     let quotas = { 'CERIMONIARIO': 2, 'COROINHA': 5, 'MIRIM': 1 };
     let totalMax = 8; 
@@ -12,277 +19,35 @@ document.addEventListener('DOMContentLoaded', () => {
     let roleMap = {}; 
     let activeMonth = '';
     
-    // Estado do Resumo
     let summaryData = [];
     let summarySort = { key: 'name', dir: 'asc' };
 
-    // Variáveis para o Modal de Adição
     let currentAddContext = { evt: null, slot: null };
 
     // Elementos DOM
     const container = document.getElementById('schedule-container');
     const configVal = document.getElementById('config-val');
     const monthSelect = document.getElementById('month-select');
-    
-    // Alertas DOM
     const alertsContainer = document.getElementById('alerts-container');
     const criticalSection = document.getElementById('critical-alerts-section');
     const criticalGrid = document.getElementById('alerts-critical-grid');
-
-    // Novo Resumo DOM
     const summarySection = document.getElementById('summary-section');
     const btnToggleSummary = document.getElementById('btn-toggle-summary');
     const summaryContent = document.getElementById('summary-content');
     const summaryTableBody = document.getElementById('summary-table-body');
     const summaryChevron = document.getElementById('summary-chevron');
-    const summaryPrintMonthEl = document.getElementById('summary-print-month');
-
-    // Elementos da Busca Tipo Ctrl+F
-    const searchInput = document.getElementById('page-search-input');
-    const searchCounter = document.getElementById('page-search-counter');
-    const btnSearchNext = document.getElementById('btn-search-next');
-    const btnSearchPrev = document.getElementById('btn-search-prev');
-    const btnSearchClose = document.getElementById('btn-search-close');
-    const floatingSearchBar = document.getElementById('floating-search-bar');
-    
-    // Estado da Busca
-    let searchMatches = [];
-    let currentSearchIndex = -1;
-    let lastSearchTerm = '';
-
-    // Botões
+    const btnCopyMissing = document.getElementById('btn-copy-missing');
     const btnResetAll = document.getElementById('btn-reset-all');
-    const btnPrintSummary = document.getElementById('btn-print-summary');
-    const btnPrintSchedule = document.getElementById('btn-print-schedule');
-
-    // Modal DOM
     const addModal = document.getElementById('add-modal');
     const btnCloseModal = document.getElementById('btn-close-modal');
     const addSearchInput = document.getElementById('add-search-input');
     const addResultsList = document.getElementById('add-results-list');
     const modalContextInfo = document.getElementById('modal-context-info');
-
     const btnInc = document.getElementById('btn-inc');
     const btnDec = document.getElementById('btn-dec');
     const btnGen = document.getElementById('btn-generate');
 
     configVal.innerText = totalMax;
-
-    // --- HELPERS: ORDENAÇÃO E CATEGORIZAÇÃO ---
-
-    const parseEventDateValue = (evtName) => {
-        const match = evtName.match(/(\d{2})\/(\d{2})/);
-        if (match) {
-            const day = parseInt(match[1], 10);
-            const month = parseInt(match[2], 10);
-            return month * 100 + day; 
-        }
-        return 9999; 
-    };
-
-    const getSlotCategory = (slotName) => {
-        if (!slotName) return 'MAIN';
-        const s = slotName.toUpperCase();
-        if (s.includes('APARECIDA')) return 'APARECIDA';
-        if (s.includes('SÃO JOSÉ') || s.includes('SAO JOSE') || s.includes('OPERÁRIO') || s.includes('OPERARIO')) return 'SAO_JOSE';
-        if (s.includes('CAPELA')) return 'OUTRAS_CAPELAS';
-        return 'MAIN';
-    };
-
-    const isCapelaSlot = (slotName) => {
-        return getSlotCategory(slotName) !== 'MAIN';
-    };
-
-    // --- FUNÇÕES DE BUSCA (CTRL + F) ---
-    const clearSearchHighlights = () => {
-        const els = document.querySelectorAll('.searchable-name');
-        els.forEach(el => {
-            if (el.dataset.originalName) {
-                el.innerHTML = el.dataset.originalName;
-            }
-        });
-        searchMatches = [];
-        currentSearchIndex = -1;
-        searchCounter.innerText = '0/0';
-    };
-
-    const performSearch = (direction = 0) => {
-        const term = searchInput.value.trim().toUpperCase();
-
-        if (!term) {
-            clearSearchHighlights();
-            lastSearchTerm = '';
-            return;
-        }
-
-        if (term !== lastSearchTerm) {
-            clearSearchHighlights();
-            lastSearchTerm = term;
-            const els = document.querySelectorAll('.searchable-name');
-            searchMatches = [];
-
-            els.forEach(el => {
-                const original = el.dataset.originalName || el.innerText;
-                el.dataset.originalName = original; 
-
-                const upperOriginal = original.toUpperCase();
-                const index = upperOriginal.indexOf(term);
-
-                if (index > -1) {
-                    const before = original.substring(0, index);
-                    const matchText = original.substring(index, index + term.length);
-                    const after = original.substring(index + term.length);
-
-                    el.innerHTML = `${before}<span class="highlight-match">${matchText}</span>${after}`;
-                    searchMatches.push(el);
-                }
-            });
-            currentSearchIndex = searchMatches.length > 0 ? 0 : -1;
-        } else {
-            if (searchMatches.length > 0 && direction !== 0) {
-                currentSearchIndex += direction;
-                if (currentSearchIndex >= searchMatches.length) currentSearchIndex = 0;
-                if (currentSearchIndex < 0) currentSearchIndex = searchMatches.length - 1;
-            }
-        }
-
-        if (searchMatches.length > 0) {
-            searchCounter.innerText = `${currentSearchIndex + 1}/${searchMatches.length}`;
-
-            document.querySelectorAll('.highlight-active').forEach(el => {
-                el.className = 'highlight-match';
-            });
-
-            const activeMatch = searchMatches[currentSearchIndex];
-            const span = activeMatch.querySelector('.highlight-match');
-            if (span) {
-                span.className = 'highlight-active';
-                activeMatch.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            }
-        } else {
-            searchCounter.innerText = '0/0';
-        }
-    };
-
-    searchInput.addEventListener('input', () => performSearch(0));
-    
-    searchInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-            e.preventDefault();
-            performSearch(e.shiftKey ? -1 : 1);
-        }
-    });
-
-    btnSearchNext.addEventListener('click', () => performSearch(1));
-    btnSearchPrev.addEventListener('click', () => performSearch(-1));
-    
-    btnSearchClose.addEventListener('click', () => {
-        searchInput.value = '';
-        clearSearchHighlights();
-    });
-
-    window.addEventListener('keydown', (e) => {
-        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
-            e.preventDefault();
-            floatingSearchBar.classList.remove('hidden');
-            searchInput.focus();
-            searchInput.select();
-        }
-        if (e.key === 'Escape') {
-            searchInput.blur();
-        }
-    });
-
-    // --- FUNÇÕES DE IMPRESSÃO ---
-
-    const preparePrint = (mode) => {
-        document.body.classList.remove('print-mode-summary', 'print-mode-schedule');
-        document.body.classList.add(`print-mode-${mode}`);
-        
-        if (mode === 'summary' && activeMonth) {
-            const parts = activeMonth.split('-');
-            summaryPrintMonthEl.innerText = `Referência: ${parts[1]}/${parts[0]}`;
-        }
-    };
-
-    btnPrintSummary.addEventListener('click', () => {
-        if (summaryData.length === 0) return alert("Gere uma escala primeiro para ver o resumo.");
-        preparePrint('summary');
-        window.print();
-    });
-
-    btnPrintSchedule.addEventListener('click', () => {
-        if (Object.keys(schedule).length === 0) return alert("Gere uma escala primeiro.");
-        preparePrint('schedule');
-        window.print();
-    });
-
-    // --- FUNÇÃO DE SCROLL ---
-    window.scrollToSlot = (targetId) => {
-        const el = document.getElementById(targetId);
-        if (el) {
-            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            el.classList.add('ring-4', 'ring-yellow-300', 'bg-yellow-50');
-            setTimeout(() => {
-                el.classList.remove('ring-4', 'ring-yellow-300', 'bg-yellow-50');
-            }, 2500);
-        } else {
-            alert('Este horário não foi encontrado na escala gerada.');
-        }
-    };
-
-    // --- FUNÇÃO TOGGLE ALERTA ---
-    window.toggleAlertDetails = (id) => {
-        const el = document.getElementById(id);
-        const icon = document.getElementById('icon-' + id);
-        if(el) {
-            const isHidden = el.classList.contains('hidden');
-            if (isHidden) {
-                el.classList.remove('hidden');
-                if(icon) icon.innerText = '▲';
-            } else {
-                el.classList.add('hidden');
-                if(icon) icon.innerText = '▼';
-            }
-        }
-    };
-
-    // --- FUNÇÃO DE MATCH DE NOMES ---
-    const findBestNameMatch = (responseName, cadastroNames) => {
-        if (!responseName) return null;
-        const normResponse = window.normalizeName(responseName);
-        if (cadastroNames.includes(normResponse)) return normResponse;
-        const targetParts = normResponse.split(' ').filter(p => p.length > 2);
-        if (targetParts.length === 0) return null;
-        let bestMatch = null;
-        let maxScore = 0;
-        cadastroNames.forEach(cadName => {
-            const cadParts = cadName.split(' ').filter(p => p.length > 2);
-            let matches = 0;
-            targetParts.forEach(tp => { if (cadParts.includes(tp)) matches++; });
-            const score = matches / Math.max(targetParts.length, cadParts.length);
-            const containsFull = normResponse.includes(cadName) || cadName.includes(normResponse);
-            const finalScore = containsFull ? Math.max(score, 0.8) : score;
-            if (finalScore > 0.6 && finalScore > maxScore) {
-                maxScore = finalScore;
-                bestMatch = cadName;
-            }
-        });
-        return bestMatch;
-    };
-
-    const deepFixEncoding = (data) => {
-        if (Array.isArray(data)) return data.map(item => deepFixEncoding(item));
-        else if (typeof data === 'object' && data !== null) {
-            const newObj = {};
-            Object.keys(data).forEach(key => {
-                const fixedKey = window.fixEncoding(key);
-                newObj[fixedKey] = deepFixEncoding(data[key]);
-            });
-            return newObj;
-        } else if (typeof data === 'string') return window.fixEncoding(data);
-        return data;
-    };
 
     const populateMonthSelector = () => {
         const keys = Object.keys(localStorage).filter(k => k.startsWith('coroinhas_respostas_'));
@@ -315,23 +80,28 @@ document.addEventListener('DOMContentLoaded', () => {
         activeMonth = monthSelect.value;
         if (!activeMonth) return;
         localStorage.setItem('coroinhas_active_month', activeMonth);
+        window.escalaState.activeMonth = activeMonth;
+
         const c = localStorage.getItem('coroinhas_cadastro');
         const o = localStorage.getItem('coroinhas_overrides');
         const r = localStorage.getItem(`coroinhas_respostas_${activeMonth}`);
         const savedSchedule = localStorage.getItem(`coroinhas_schedule_${activeMonth}`);
-        if (c) cadastro = deepFixEncoding(JSON.parse(c)); 
+        
+        if (c) cadastro = window.deepFixEncoding(JSON.parse(c)); 
         if (o) overrides = JSON.parse(o);
-        if (r) respostas = deepFixEncoding(JSON.parse(r)); 
+        if (r) respostas = window.deepFixEncoding(JSON.parse(r)); 
         siblingsMap = window.calculateSiblings(cadastro, overrides);
         buildRoleMap();
+        
         if (savedSchedule) {
             schedule = JSON.parse(savedSchedule); 
+            window.escalaState.schedule = schedule;
             renderSchedule();
             regenerateAlertsOnly(); 
         } else {
             container.innerHTML = `<div class="text-center p-12 bg-white rounded-xl border border-dashed border-slate-300"><p class="text-slate-500 font-medium">Dados carregados para ${activeMonth.split('-').reverse().join('/')}.</p><p class="text-slate-400 text-sm mt-2">Clique em "Gerar Escala" para criar uma nova distribuição.</p></div>`;
             alertsContainer.classList.add('hidden');
-            summarySection.classList.add('hidden');
+            if(summarySection) summarySection.classList.add('hidden');
         }
     };
 
@@ -360,11 +130,12 @@ document.addEventListener('DOMContentLoaded', () => {
         const nameKeyRes = Object.keys(respostas[0]).find(k => k.toUpperCase().includes('NOME'));
         const cadastroNorms = Object.keys(roleMap);
         const latestResponsesMap = new Map();
+        
         respostas.forEach(row => {
             const rawName = row[nameKeyRes];
             if (!rawName) return;
             let unifiedNorm = window.normalizeName(rawName);
-            const match = findBestNameMatch(unifiedNorm, cadastroNorms);
+            const match = window.findBestNameMatch(unifiedNorm, cadastroNorms);
             if (match) unifiedNorm = match; 
             const currentStamp = new Date(row[stampKey] || 0).getTime();
             const existing = latestResponsesMap.get(unifiedNorm);
@@ -372,9 +143,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 latestResponsesMap.set(unifiedNorm, { row, stamp: currentStamp, finalNorm: unifiedNorm });
             }
         });
+
         const filteredEntries = Array.from(latestResponsesMap.values());
         const ignore = ['CARIMBO', 'FUNÇÃO', 'NOME', 'OBSERVAÇÕES', 'OBS', 'EMAIL', 'E-MAIL', 'TELEFONE', 'FUNÃ'];
         const headers = Object.keys(respostas[0]).filter(k => !ignore.some(i => k.toUpperCase().includes(i)));
+        
         let allValid = [];
         headers.forEach(eventCol => {
             let candidates = filteredEntries.map(entry => {
@@ -411,6 +184,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const uniqueCandidates = new Set();
         const candidateMap = {}; 
         const availabilityMap = {}; 
+        
         allCandidates.forEach(c => {
             if (!uniqueCandidates.has(c.norm)) { uniqueCandidates.add(c.norm); candidateMap[c.norm] = c; }
             if (!availabilityMap[c.norm]) availabilityMap[c.norm] = [];
@@ -420,6 +194,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 availabilityMap[c.norm].push({ label: `${cleanEvent} - ${s}`, targetId: targetId });
             });
         });
+
         uniqueCandidates.forEach(normName => {
             if (!assignedSet.has(normName)) {
                 criticalCount++;
@@ -431,6 +206,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 criticalGrid.innerHTML += `<div class="bg-white border border-red-100 rounded-lg shadow-sm overflow-hidden"><div class="p-3 flex items-start gap-3 cursor-pointer hover:bg-red-50 transition-colors" onclick="window.toggleAlertDetails('${alertId}')"><div class="text-red-500 font-bold mt-0.5">!</div><div class="flex-1"><div class="font-bold text-red-700 text-sm">${p.name}</div><div class="text-xs text-red-600 mt-1 flex items-center gap-1">Disponível, mas sem vaga. <span class="font-bold underline cursor-pointer">Ver horários <span id="icon-${alertId}">▼</span></span></div></div></div><div id="${alertId}" class="hidden bg-slate-50/50 p-2 border-t border-red-100 max-h-60 overflow-y-auto">${buttonsHtml}</div></div>`;
             }
         });
+
         if (criticalCount > 0) { alertsContainer.classList.remove('hidden'); criticalSection.classList.remove('hidden'); }
         else alertsContainer.classList.add('hidden');
         generateSummary(allCandidates, currentSchedule);
@@ -446,14 +222,16 @@ document.addEventListener('DOMContentLoaded', () => {
         const nameKeyRes = Object.keys(respostas[0] || {}).find(k => k.toUpperCase().includes('NOME'));
         const cadastroNorms = Object.keys(roleMap);
         const respondedSet = new Set();
+        
         respostas.forEach(row => {
             const rawName = row[nameKeyRes];
             if (!rawName) return;
             let norm = window.normalizeName(rawName);
-            const match = findBestNameMatch(norm, cadastroNorms);
+            const match = window.findBestNameMatch(norm, cadastroNorms);
             if (match) norm = match;
             respondedSet.add(norm);
         });
+
         summaryData = cadastro.map(person => {
             const nomeKey = Object.keys(person).find(k => k.includes('NOME'));
             const name = window.fixEncoding(person[nomeKey]);
@@ -461,17 +239,22 @@ document.addEventListener('DOMContentLoaded', () => {
             const role = roleMap[norm] || 'COROINHA';
             return { norm, name, role, available: availCountMap[norm] || 0, scheduled: usageCount[norm] || 0, responded: respondedSet.has(norm) };
         });
+
+        window.escalaState.summaryData = summaryData;
         renderSummaryTable();
-        summarySection.classList.remove('hidden');
+        if(summarySection) summarySection.classList.remove('hidden');
     };
 
     const renderSummaryTable = () => {
+        if (!summaryTableBody) return;
+        
         summaryData.sort((a, b) => {
             const valA = a[summarySort.key];
             const valB = b[summarySort.key];
             if (typeof valA === 'string') return summarySort.dir === 'asc' ? valA.localeCompare(valB) : valB.localeCompare(valA);
             else return summarySort.dir === 'asc' ? valA - valB : valB - valA;
         });
+        
         summaryTableBody.innerHTML = '';
         summaryData.forEach((item, index) => {
             const tr = document.createElement('tr');
@@ -492,20 +275,73 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     };
 
-    btnToggleSummary.addEventListener('click', () => {
-        const isHidden = summaryContent.classList.contains('hidden');
-        if (isHidden) { summaryContent.classList.remove('hidden'); summaryChevron.style.transform = 'rotate(180deg)'; }
-        else { summaryContent.classList.add('hidden'); summaryChevron.style.transform = 'rotate(0deg)'; }
-    });
+    // Resumo Eventos
+    if (btnToggleSummary) {
+        btnToggleSummary.addEventListener('click', () => {
+            const isHidden = summaryContent.classList.contains('hidden');
+            if (isHidden) { 
+                summaryContent.classList.remove('hidden'); 
+                if(summaryChevron) summaryChevron.style.transform = 'rotate(180deg)'; 
+            } else { 
+                summaryContent.classList.add('hidden'); 
+                if(summaryChevron) summaryChevron.style.transform = 'rotate(0deg)'; 
+            }
+        });
+    }
 
-    document.querySelector('#summary-content thead').addEventListener('click', (e) => {
-        const th = e.target.closest('th');
-        if (!th || !th.dataset.sort) return;
-        const key = th.dataset.sort;
-        if (summarySort.key === key) summarySort.dir = summarySort.dir === 'asc' ? 'desc' : 'asc';
-        else { summarySort.key = key; summarySort.dir = 'asc'; }
-        renderSummaryTable();
-    });
+    const tableHead = document.querySelector('#summary-content thead');
+    if (tableHead) {
+        tableHead.addEventListener('click', (e) => {
+            const th = e.target.closest('th');
+            if (!th || !th.dataset.sort) return;
+            const key = th.dataset.sort;
+            if (summarySort.key === key) summarySort.dir = summarySort.dir === 'asc' ? 'desc' : 'asc';
+            else { summarySort.key = key; summarySort.dir = 'asc'; }
+            renderSummaryTable();
+        });
+    }
+
+    if (btnCopyMissing) {
+        btnCopyMissing.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            if (summaryData.length === 0) return alert("Por favor, gere uma escala primeiro.");
+
+            const missing = summaryData.filter(item => !item.responded);
+            if (missing.length === 0) return alert("Ótima notícia: Todos preencheram a planilha do mês!");
+
+            const missingNames = missing.map(item => `• ${item.name}`).sort().join('\n');
+            const textToCopy = `*Atenção! Os seguintes membros não preencheram a escala do mês:*\n\n${missingNames}\n\nPor favor, preencham o mais rápido possível! 🙏`;
+
+            try {
+                if (navigator.clipboard && window.isSecureContext) {
+                    await navigator.clipboard.writeText(textToCopy);
+                } else {
+                    const textArea = document.createElement("textarea");
+                    textArea.value = textToCopy;
+                    textArea.style.position = "fixed";
+                    textArea.style.left = "-999999px";
+                    document.body.appendChild(textArea);
+                    textArea.focus();
+                    textArea.select();
+                    document.execCommand("copy");
+                    textArea.remove();
+                }
+                
+                const originalHtml = btnCopyMissing.innerHTML;
+                btnCopyMissing.innerHTML = `<span class="text-emerald-600 flex items-center gap-1 font-bold">✓ Copiado (${missing.length})!</span>`;
+                btnCopyMissing.classList.replace('border-slate-300', 'border-emerald-300');
+                btnCopyMissing.classList.replace('bg-white', 'bg-emerald-50');
+                
+                setTimeout(() => {
+                    btnCopyMissing.innerHTML = originalHtml;
+                    btnCopyMissing.classList.replace('border-emerald-300', 'border-slate-300');
+                    btnCopyMissing.classList.replace('bg-emerald-50', 'bg-white');
+                }, 2500);
+            } catch (err) {
+                alert("Erro ao copiar automaticamente. Verifique as permissões.");
+            }
+        });
+    }
 
     const generate = () => {
         if(respostas.length === 0) return alert("Faltam as respostas! Selecione um mês válido.");
@@ -513,9 +349,11 @@ document.addEventListener('DOMContentLoaded', () => {
         let headers = Object.keys(respostas[0]).filter(k => !ignore.some(i => k.toUpperCase().includes(i)));
         const newSched = {};
         const realtimeUsage = {}; 
+        
         let allValidCandidates = prepareAllCandidates();
         allValidCandidates.forEach(c => realtimeUsage[c.norm] = 0);
-        headers.sort((a, b) => parseEventDateValue(a) - parseEventDateValue(b));
+        headers.sort((a, b) => window.parseEventDateValue(a) - window.parseEventDateValue(b));
+        
         headers.forEach(eventCol => {
             newSched[eventCol] = {};
             const assignedInThisEvent = new Set();
@@ -531,6 +369,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const roles = {'CERIMONIARIO': 1, 'COROINHA': 2, 'MIRIM': 3};
                 return (roles[a.role] || 4) - (roles[b.role] || 4);
             });
+            
             for (const cand of candidates) {
                 if(assignedInThisEvent.has(cand.norm)) continue;
                 let bestSlot = null;
@@ -538,7 +377,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 for (const slot of cand.slots) {
                     if (!newSched[eventCol][slot]) continue; 
                     const currentList = newSched[eventCol][slot];
-                    const isCapela = isCapelaSlot(slot);
+                    const isCapela = window.isCapelaSlot(slot);
                     if (!isCapela) {
                         if (currentList.length >= totalMax) continue;
                         if (cand.role === 'COROINHA' && currentList.filter(p => p.role === 'COROINHA').length >= 5) continue;
@@ -556,7 +395,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 if(bestSlot) { newSched[eventCol][bestSlot].push(cand); assignedInThisEvent.add(cand.norm); realtimeUsage[cand.norm]++; }
             }
         });
+        
         schedule = newSched;
+        window.escalaState.schedule = schedule;
+        
         if (activeMonth) localStorage.setItem(`coroinhas_schedule_${activeMonth}`, JSON.stringify(schedule));
         renderSchedule();
         regenerateAlertsOnly();
@@ -604,35 +446,46 @@ document.addEventListener('DOMContentLoaded', () => {
         container.innerHTML = '';
         const freqMap = {};
         Object.values(schedule).forEach(slots => Object.values(slots).forEach(people => people.forEach(p => freqMap[p.norm] = (freqMap[p.norm] || 0) + 1)));
+        
         let mainHtml = ''; let saoJoseHtml = ''; let aparecidaHtml = ''; let otherCapelasHtml = '';
         let hasSaoJose = false; let hasAparecida = false; let hasOtherCapelas = false;
-        const sortedEvents = Object.entries(schedule).sort((a, b) => parseEventDateValue(a[0]) - parseEventDateValue(b[0]));
+        
+        const sortedEvents = Object.entries(schedule).sort((a, b) => window.parseEventDateValue(a[0]) - window.parseEventDateValue(b[0]));
         sortedEvents.forEach(([evtName, slots]) => {
             if (Object.keys(slots).length === 0) return;
             const cleanTitle = evtName.replace(/FUNÃ.*?O/g, '').trim(); 
             let evtMain = ''; let evtSaoJose = ''; let evtAparecida = ''; let evtOther = '';
+            
             Object.entries(slots).sort().forEach(([slotName, people]) => {
                 people.sort((a, b) => { const roles = {'CERIMONIARIO': 1, 'COROINHA': 2, 'MIRIM': 3}; return (roles[a.role] || 4) - (roles[b.role] || 4); });
-                const cardContent = createCardHtml(evtName, slotName, people, freqMap, isCapelaSlot(slotName), 'target-' + window.normalizeName(evtName) + '-' + window.normalizeName(slotName), slots);
-                const cat = getSlotCategory(slotName);
+                const cardContent = createCardHtml(evtName, slotName, people, freqMap, window.isCapelaSlot(slotName), 'target-' + window.normalizeName(evtName) + '-' + window.normalizeName(slotName), slots);
+                const cat = window.getSlotCategory(slotName);
                 if (cat === 'SAO_JOSE') { evtSaoJose += cardContent; hasSaoJose = true; }
                 else if (cat === 'APARECIDA') { evtAparecida += cardContent; hasAparecida = true; }
                 else if (cat === 'OUTRAS_CAPELAS') { evtOther += cardContent; hasOtherCapelas = true; }
                 else evtMain += cardContent;
             });
+            
             if (evtMain) mainHtml += `<div class="bg-white border border-slate-300 rounded-lg overflow-hidden page-break shadow-sm mb-6"><div class="bg-slate-800 text-white p-3 text-center font-bold uppercase text-sm tracking-wide print:bg-slate-200 print:text-black print:border-b print:border-black">${cleanTitle}</div><div>${evtMain}</div></div>`;
             if (evtSaoJose) saoJoseHtml += `<div class="bg-white border border-blue-300 rounded-lg overflow-hidden page-break shadow-sm mb-6"><div class="bg-blue-700 text-white p-3 text-center font-bold uppercase text-sm tracking-wide print:bg-slate-200 print:text-black print:border-b print:border-black">${cleanTitle}</div><div>${evtSaoJose}</div></div>`;
             if (evtAparecida) aparecidaHtml += `<div class="bg-white border border-emerald-300 rounded-lg overflow-hidden page-break shadow-sm mb-6"><div class="bg-emerald-700 text-white p-3 text-center font-bold uppercase text-sm tracking-wide print:bg-slate-200 print:text-black print:border-b print:border-black">${cleanTitle}</div><div>${evtAparecida}</div></div>`;
             if (evtOther) otherCapelasHtml += `<div class="bg-white border border-gray-300 rounded-lg overflow-hidden page-break shadow-sm mb-6"><div class="bg-gray-600 text-white p-3 text-center font-bold uppercase text-sm tracking-wide print:bg-slate-200 print:text-black print:border-b print:border-black">${cleanTitle}</div><div>${evtOther}</div></div>`;
         });
+
         container.innerHTML = `<div class="mb-12"><h2 class="text-xl font-bold text-slate-700 mb-4 border-b pb-2 flex items-center gap-2"><span class="bg-slate-700 w-2 h-6 rounded"></span>Escala Paroquial (Missas)</h2>${mainHtml || '<div class="text-center text-slate-400 italic">Nenhuma missa comum alocada.</div>'}</div>`;
         if (hasSaoJose) container.innerHTML += `<div class="mt-12 page-break-before"><h2 class="text-xl font-bold text-blue-700 mb-4 border-b border-blue-200 pb-2 flex items-center gap-2"><span class="bg-blue-600 w-2 h-6 rounded"></span>Capela São José Operário</h2>${saoJoseHtml}</div>`;
         if (hasAparecida) container.innerHTML += `<div class="mt-12 page-break-before"><h2 class="text-xl font-bold text-emerald-700 mb-4 border-b border-emerald-200 pb-2 flex items-center gap-2"><span class="bg-emerald-600 w-2 h-6 rounded"></span>Capela N. S. Aparecida</h2>${aparecidaHtml}</div>`;
         if (hasOtherCapelas) container.innerHTML += `<div class="mt-12 page-break-before"><h2 class="text-xl font-bold text-gray-700 mb-4 border-b border-gray-200 pb-2 flex items-center gap-2"><span class="bg-gray-600 w-2 h-6 rounded"></span>Outras Capelas</h2>${otherCapelasHtml}</div>`;
         
-        if (searchInput.value) {
-            lastSearchTerm = ''; 
-            performSearch(0);
+        // Reativa a busca global se existir
+        if (typeof window.performSearch === 'function') {
+            window.lastSearchTerm = ''; 
+            window.performSearch(0);
+        }
+
+        // Atualiza a tabela secreta do print se existir
+        if (typeof window.renderTablePrintView === 'function') {
+            window.renderTablePrintView();
         }
     };
 
@@ -659,11 +512,12 @@ document.addEventListener('DOMContentLoaded', () => {
             item.innerHTML = `<div><div class="font-bold text-slate-700">${name}</div><div class="text-xs text-slate-500 uppercase">${role}</div></div><button class="text-xs font-bold bg-white border border-slate-300 text-slate-600 px-3 py-1 rounded hover:bg-blue-600 hover:text-white hover:border-blue-600 transition-all">ESCOLHER</button>`;
             item.addEventListener('click', () => {
                 if (schedule[currentAddContext.evt][currentAddContext.slot].some(p => p.norm === norm)) return alert('Essa pessoa já está neste horário!');
-                if (!isCapelaSlot(currentAddContext.slot)) {
+                if (!window.isCapelaSlot(currentAddContext.slot)) {
                     if (role === 'COROINHA' && schedule[currentAddContext.evt][currentAddContext.slot].filter(p => p.role === 'COROINHA').length >= 5) return alert('Limite de 5 coroinhas atingido.');
                     if (schedule[currentAddContext.evt][currentAddContext.slot].length >= totalMax && !confirm(`Já tem ${totalMax} pessoas. Continuar?`)) return;
                 }
                 schedule[currentAddContext.evt][currentAddContext.slot].push({ name, norm, role, obs: 'Adicionado Manualmente', slots: [], siblings: siblingsMap[norm] || [] });
+                window.escalaState.schedule = schedule;
                 if (activeMonth) localStorage.setItem(`coroinhas_schedule_${activeMonth}`, JSON.stringify(schedule));
                 renderSchedule(); regenerateAlertsOnly(); addModal.classList.add('hidden');
             });
@@ -676,7 +530,6 @@ document.addEventListener('DOMContentLoaded', () => {
     btnDec.onclick = () => { totalMax = Math.max(1, totalMax - 1); configVal.innerText = totalMax; };
     btnGen.onclick = generate;
     
-    // --- BOTÃO RESETAR TUDO ---
     btnResetAll.addEventListener('click', () => {
         if (confirm('AVISO CRÍTICO: Tem certeza que deseja APAGAR TUDO? Isso removerá permanentemente toda a base de cadastro, todos os meses de respostas e todas as escalas geradas!')) {
             const keysToDelete = [];
@@ -693,11 +546,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     monthSelect.addEventListener('change', loadData);
 
-    // --- FUNÇÃO RECUPERADA QUE DETECTA CLIQUES DE ADICIONAR E REMOVER ---
     container.addEventListener('click', (e) => {
         if(e.target.classList.contains('btn-remove')) {
             const { evt, slot, idx } = e.target.dataset;
             schedule[evt][slot].splice(idx, 1);
+            window.escalaState.schedule = schedule;
             localStorage.setItem(`coroinhas_schedule_${activeMonth}`, JSON.stringify(schedule));
             renderSchedule(); 
             regenerateAlertsOnly();
