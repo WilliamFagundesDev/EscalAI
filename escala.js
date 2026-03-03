@@ -309,8 +309,26 @@ document.addEventListener('DOMContentLoaded', () => {
             const missing = summaryData.filter(item => !item.responded);
             if (missing.length === 0) return alert("Ótima notícia: Todos preencheram a planilha do mês!");
 
-            const missingNames = missing.map(item => `• ${item.name}`).sort().join('\n');
-            const textToCopy = `*Atenção! Os seguintes membros não preencheram a escala do mês:*\n\n${missingNames}\n\nPor favor, preencham o mais rápido possível! 🙏`;
+            const missingCerimoniarios = missing.filter(item => item.role === 'CERIMONIARIO');
+            const missingOutros = missing.filter(item => item.role !== 'CERIMONIARIO');
+
+            let textToCopy = '';
+
+            if (missingOutros.length > 0) {
+                textToCopy += `A paz de Cristo e o amor de Maria!\n\n`;
+                textToCopy += `*Pedimos, por favor, que os nomes Cerimoniarios e Coroinhas preencham a escala ainda hoje. Estamos finalizando a escala do próximo mês. Contamos com a compreensão de todos*\n\n`;
+                textToCopy += missingOutros.map(item => `• ${item.name}`).sort().join('\n');
+                textToCopy += `\n\n`;
+            }
+
+            if (missingCerimoniarios.length > 0) {
+                textToCopy += `A paz de Cristo e o amor de Maria!\n\n`;
+                textToCopy += `*Pedimos, por favor, que os nomes Cerimoniarios e Coroinhas preencham a escala ainda hoje. Estamos finalizando a escala do próximo mês. Contamos com a compreensão de todos*\n\n`;
+                textToCopy += missingCerimoniarios.map(item => `• ${item.name}`).sort().join('\n');
+                textToCopy += `\n\n`;
+            }
+
+            textToCopy += `Por favor, preencham o mais rápido possível! 🙏`;
 
             try {
                 if (navigator.clipboard && window.isSecureContext) {
@@ -447,36 +465,63 @@ document.addEventListener('DOMContentLoaded', () => {
         const freqMap = {};
         Object.values(schedule).forEach(slots => Object.values(slots).forEach(people => people.forEach(p => freqMap[p.norm] = (freqMap[p.norm] || 0) + 1)));
         
-        let mainHtml = ''; let saoJoseHtml = ''; let aparecidaHtml = ''; let otherCapelasHtml = '';
-        let hasSaoJose = false; let hasAparecida = false; let hasOtherCapelas = false;
+        let containerHtml = '';
         
         const sortedEvents = Object.entries(schedule).sort((a, b) => window.parseEventDateValue(a[0]) - window.parseEventDateValue(b[0]));
+        
         sortedEvents.forEach(([evtName, slots]) => {
             if (Object.keys(slots).length === 0) return;
             const cleanTitle = evtName.replace(/FUNÃ.*?O/g, '').trim(); 
-            let evtMain = ''; let evtSaoJose = ''; let evtAparecida = ''; let evtOther = '';
             
-            Object.entries(slots).sort().forEach(([slotName, people]) => {
+            let sabadoHtml = '';
+            let domingoHtml = '';
+            let outrosHtml = '';
+            
+            // Função auxiliar para ordernar os slots cronologicamente
+            const getSlotWeightLocal = (s) => {
+                const match = s.match(/(\d{1,2})[h:](\d{2})?/i);
+                let timeVal = 0;
+                if (match) timeVal = parseInt(match[1]) * 100 + (match[2] ? parseInt(match[2]) : 0);
+                return timeVal;
+            };
+
+            const sortedSlotEntries = Object.entries(slots).sort((a, b) => getSlotWeightLocal(a[0]) - getSlotWeightLocal(b[0]));
+            
+            sortedSlotEntries.forEach(([slotName, people]) => {
                 people.sort((a, b) => { const roles = {'CERIMONIARIO': 1, 'COROINHA': 2, 'MIRIM': 3}; return (roles[a.role] || 4) - (roles[b.role] || 4); });
-                const cardContent = createCardHtml(evtName, slotName, people, freqMap, window.isCapelaSlot(slotName), 'target-' + window.normalizeName(evtName) + '-' + window.normalizeName(slotName), slots);
-                const cat = window.getSlotCategory(slotName);
-                if (cat === 'SAO_JOSE') { evtSaoJose += cardContent; hasSaoJose = true; }
-                else if (cat === 'APARECIDA') { evtAparecida += cardContent; hasAparecida = true; }
-                else if (cat === 'OUTRAS_CAPELAS') { evtOther += cardContent; hasOtherCapelas = true; }
-                else evtMain += cardContent;
+                const isCapela = window.isCapelaSlot(slotName);
+                const cardContent = createCardHtml(evtName, slotName, people, freqMap, isCapela, 'target-' + window.normalizeName(evtName) + '-' + window.normalizeName(slotName), slots);
+                
+                const upperSlot = slotName.toUpperCase();
+                if (upperSlot.includes('SÁBADO') || upperSlot.includes('SABADO')) {
+                    sabadoHtml += cardContent;
+                } else if (upperSlot.includes('DOMINGO')) {
+                    domingoHtml += cardContent;
+                } else {
+                    outrosHtml += cardContent;
+                }
             });
             
-            if (evtMain) mainHtml += `<div class="bg-white border border-slate-300 rounded-lg overflow-hidden page-break shadow-sm mb-6"><div class="bg-slate-800 text-white p-3 text-center font-bold uppercase text-sm tracking-wide print:bg-slate-200 print:text-black print:border-b print:border-black">${cleanTitle}</div><div>${evtMain}</div></div>`;
-            if (evtSaoJose) saoJoseHtml += `<div class="bg-white border border-blue-300 rounded-lg overflow-hidden page-break shadow-sm mb-6"><div class="bg-blue-700 text-white p-3 text-center font-bold uppercase text-sm tracking-wide print:bg-slate-200 print:text-black print:border-b print:border-black">${cleanTitle}</div><div>${evtSaoJose}</div></div>`;
-            if (evtAparecida) aparecidaHtml += `<div class="bg-white border border-emerald-300 rounded-lg overflow-hidden page-break shadow-sm mb-6"><div class="bg-emerald-700 text-white p-3 text-center font-bold uppercase text-sm tracking-wide print:bg-slate-200 print:text-black print:border-b print:border-black">${cleanTitle}</div><div>${evtAparecida}</div></div>`;
-            if (evtOther) otherCapelasHtml += `<div class="bg-white border border-gray-300 rounded-lg overflow-hidden page-break shadow-sm mb-6"><div class="bg-gray-600 text-white p-3 text-center font-bold uppercase text-sm tracking-wide print:bg-slate-200 print:text-black print:border-b print:border-black">${cleanTitle}</div><div>${evtOther}</div></div>`;
+            let eventContent = '';
+            if (sabadoHtml) eventContent += `<div class="mt-4"><h3 class="font-bold text-indigo-800 bg-indigo-100 p-2 rounded-t-lg border-b border-indigo-200 uppercase text-sm tracking-wider shadow-sm flex items-center gap-2"><svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg> Sábado</h3><div class="border border-indigo-100 border-t-0 rounded-b-lg p-2 bg-white shadow-sm">${sabadoHtml}</div></div>`;
+            if (domingoHtml) eventContent += `<div class="mt-4"><h3 class="font-bold text-orange-800 bg-orange-100 p-2 rounded-t-lg border-b border-orange-200 uppercase text-sm tracking-wider shadow-sm flex items-center gap-2"><svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" /></svg> Domingo</h3><div class="border border-orange-100 border-t-0 rounded-b-lg p-2 bg-white shadow-sm">${domingoHtml}</div></div>`;
+            if (outrosHtml) eventContent += `<div class="mt-4"><h3 class="font-bold text-slate-800 bg-slate-200 p-2 rounded-t-lg border-b border-slate-300 uppercase text-sm tracking-wider shadow-sm flex items-center gap-2">Outros Dias</h3><div class="border border-slate-200 border-t-0 rounded-b-lg p-2 bg-white shadow-sm">${outrosHtml}</div></div>`;
+            
+            containerHtml += `
+                <div class="bg-slate-50 border border-slate-300 rounded-xl overflow-hidden page-break shadow-md mb-8">
+                    <div class="bg-slate-800 text-white p-4 text-center font-bold uppercase text-lg tracking-wide print:bg-slate-200 print:text-black print:border-b print:border-black flex items-center justify-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 opacity-75" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                        ${cleanTitle}
+                    </div>
+                    <div class="p-4">
+                        ${eventContent || '<div class="text-center text-slate-400 italic py-4">Nenhum horário preenchido.</div>'}
+                    </div>
+                </div>
+            `;
         });
 
-        container.innerHTML = `<div class="mb-12"><h2 class="text-xl font-bold text-slate-700 mb-4 border-b pb-2 flex items-center gap-2"><span class="bg-slate-700 w-2 h-6 rounded"></span>Escala Paroquial (Missas)</h2>${mainHtml || '<div class="text-center text-slate-400 italic">Nenhuma missa comum alocada.</div>'}</div>`;
-        if (hasSaoJose) container.innerHTML += `<div class="mt-12 page-break-before"><h2 class="text-xl font-bold text-blue-700 mb-4 border-b border-blue-200 pb-2 flex items-center gap-2"><span class="bg-blue-600 w-2 h-6 rounded"></span>Capela São José Operário</h2>${saoJoseHtml}</div>`;
-        if (hasAparecida) container.innerHTML += `<div class="mt-12 page-break-before"><h2 class="text-xl font-bold text-emerald-700 mb-4 border-b border-emerald-200 pb-2 flex items-center gap-2"><span class="bg-emerald-600 w-2 h-6 rounded"></span>Capela N. S. Aparecida</h2>${aparecidaHtml}</div>`;
-        if (hasOtherCapelas) container.innerHTML += `<div class="mt-12 page-break-before"><h2 class="text-xl font-bold text-gray-700 mb-4 border-b border-gray-200 pb-2 flex items-center gap-2"><span class="bg-gray-600 w-2 h-6 rounded"></span>Outras Capelas</h2>${otherCapelasHtml}</div>`;
-        
+        container.innerHTML = containerHtml || '<div class="text-center text-slate-400 italic">Nenhuma missa alocada.</div>';
+
         // Reativa a busca global se existir
         if (typeof window.performSearch === 'function') {
             window.lastSearchTerm = ''; 

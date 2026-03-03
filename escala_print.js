@@ -23,8 +23,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 @media print {
                     body.print-mode-table main, 
                     body.print-mode-table header, 
+                    body.print-mode-table footer,
                     body.print-mode-table #floating-search-bar { 
                         display: none !important; 
+                    }
+                    body.print-mode-table {
+                        background-color: white !important;
+                        height: auto !important;
+                        overflow: visible !important;
                     }
                     body.print-mode-table #table-print-container { 
                         display: block !important; 
@@ -37,16 +43,13 @@ document.addEventListener('DOMContentLoaded', () => {
                         font-size: 11px; 
                     }
                     .print-table-view th, .print-table-view td { 
-                        border: 1px solid #000; 
+                        border: 1px solid #333; 
                         padding: 6px; 
                         vertical-align: top; 
                         text-align: center; 
                     }
                     .print-table-view th { 
-                        background-color: #e2e8f0 !important; 
                         font-weight: bold; 
-                        -webkit-print-color-adjust: exact; 
-                        print-color-adjust: exact; 
                         text-transform: uppercase;
                     }
                     .print-table-title { 
@@ -55,6 +58,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         font-weight: bold; 
                         margin-bottom: 15px; 
                         text-transform: uppercase; 
+                        color: #1e293b;
                     }
                     @page { size: landscape; margin: 10mm; }
                 }
@@ -81,8 +85,18 @@ document.addEventListener('DOMContentLoaded', () => {
             btnPrintTable.addEventListener('click', () => {
                 const schedule = window.escalaState?.schedule || {};
                 if (Object.keys(schedule).length === 0) return alert("Gere uma escala primeiro.");
+                
+                // CRÍTICO: Força a renderização do HTML da tabela agora, antes de imprimir
+                if (typeof window.renderTablePrintView === 'function') {
+                    window.renderTablePrintView();
+                }
+
                 window.preparePrint('table');
-                window.print();
+                
+                // Pequeno atraso (150ms) para dar tempo do navegador injetar o HTML antes de abrir a janela de print
+                setTimeout(() => {
+                    window.print();
+                }, 150);
             });
         }
     };
@@ -106,76 +120,109 @@ document.addEventListener('DOMContentLoaded', () => {
             Object.keys(schedule[evt]).forEach(slot => allSlotsSet.add(slot));
         });
 
-        const getSlotWeight = (slotName) => {
-            const s = slotName.toUpperCase();
-            let base = 5000;
-            if (s.includes('SÁBADO') || s.includes('SABADO')) base = 1000;
-            else if (s.includes('DOMINGO') && !s.includes('JOSÉ') && !s.includes('JOSE') && !s.includes('APARECIDA')) base = 2000;
-            else if (s.includes('JOSÉ') || s.includes('JOSE')) base = 3000;
-            else if (s.includes('APARECIDA')) base = 4000;
-
-            const match = s.match(/(\d{1,2})[h:](\d{2})?/i);
+        const getSlotTimeWeight = (slotName) => {
+            const match = slotName.match(/(\d{1,2})[h:](\d{2})?/i);
             let timeVal = 0;
-            if (match) {
-                timeVal = parseInt(match[1]) * 100 + (match[2] ? parseInt(match[2]) : 0);
-            }
-            return base + timeVal;
+            if (match) timeVal = parseInt(match[1]) * 100 + (match[2] ? parseInt(match[2]) : 0);
+            return timeVal;
         };
 
-        const sortedSlots = Array.from(allSlotsSet).sort((a, b) => getSlotWeight(a) - getSlotWeight(b));
+        const allSlots = Array.from(allSlotsSet);
+        
+        // Dividindo tudo entre Sábado, Domingo e Outros, e ordenando por hora
+        const sabadoSlots = allSlots.filter(s => s.toUpperCase().includes('SÁBADO') || s.toUpperCase().includes('SABADO')).sort((a,b) => getSlotTimeWeight(a) - getSlotTimeWeight(b));
+        const domingoSlots = allSlots.filter(s => s.toUpperCase().includes('DOMINGO')).sort((a,b) => getSlotTimeWeight(a) - getSlotTimeWeight(b));
+        const outrosSlots = allSlots.filter(s => !s.toUpperCase().includes('SÁBADO') && !s.toUpperCase().includes('SABADO') && !s.toUpperCase().includes('DOMINGO')).sort((a,b) => getSlotTimeWeight(a) - getSlotTimeWeight(b));
 
         let html = `<div class="print-table-title">Escala Cerimoniários, Coroinhas e Mirins - ${activeMonth.split('-').reverse().join('/')}</div>`;
-        html += `<table class="print-table-view"><thead><tr>`;
-        html += `<th style="width: 120px;">HORÁRIO</th>`;
-        
-        sortedEvents.forEach(evt => {
-            let cleanEvt = evt.replace(/FINAL DE SEMANA/i, 'FDS').trim();
-            html += `<th>${cleanEvt}</th>`;
-        });
-        html += `</tr></thead><tbody>`;
 
-        sortedSlots.forEach(slot => {
-            let cleanSlot = slot;
-            if (window.getSlotCategory(slot) === 'SAO_JOSE') {
-                cleanSlot = `S. José<br>${slot.replace(/Capela São José Operário - /i, '')}`;
-            } else if (window.getSlotCategory(slot) === 'APARECIDA') {
-                cleanSlot = `N. S. Ap.<br>${slot.replace(/Capela N. S. Aparecida - /i, '')}`;
-            } else {
-                cleanSlot = slot.replace(/DOMINGO - /i, 'DOM<br>').replace(/SÁBADO - /i, 'SÁB<br>').trim();
-            }
+        // Temas de cores para cada seção
+        const themes = {
+            sabado: { titleBg: '#c7d2fe', titleText: '#312e81', thBg: '#e0e7ff', rowAlt: '#f5f7ff' },
+            domingo: { titleBg: '#fed7aa', titleText: '#7c2d12', thBg: '#ffedd5', rowAlt: '#fffbf5' },
+            outros: { titleBg: '#cbd5e1', titleText: '#0f172a', thBg: '#f1f5f9', rowAlt: '#f8fafc' }
+        };
+
+        // Função local para desenhar cada uma das tabelas com cores
+        const renderSubTable = (title, slotsList, theme) => {
+            if (slotsList.length === 0) return '';
             
-            html += `<tr>`;
-            html += `<td><b style="font-size: 13px;">${cleanSlot}</b></td>`;
+            let subHtml = `<div style="margin-top: 20px; font-weight: bold; font-size: 16px; text-transform: uppercase; background: ${theme.titleBg}; color: ${theme.titleText}; padding: 8px; border: 1px solid #333; border-bottom: none; text-align: center; -webkit-print-color-adjust: exact; print-color-adjust: exact;">${title}</div>`;
+            subHtml += `<table class="print-table-view" style="page-break-after: auto;"><thead><tr>`;
+            subHtml += `<th style="width: 120px; background-color: ${theme.thBg} !important; -webkit-print-color-adjust: exact; print-color-adjust: exact;">HORÁRIO</th>`;
             
             sortedEvents.forEach(evt => {
-                const people = schedule[evt][slot] || [];
-                if (people.length === 0) {
-                    html += `<td style="color: #cbd5e1;">-</td>`;
-                } else {
-                    const sortedPeople = [...people].sort((a, b) => {
-                        const r = {'CERIMONIARIO': 1, 'COROINHA': 2, 'MIRIM': 3};
-                        return (r[a.role] || 4) - (r[b.role] || 4);
-                    });
-                    
-                    const namesHtml = sortedPeople.map(p => {
-                        const nameParts = p.name.split(' ');
-                        let shortName = nameParts[0];
-                        if (nameParts.length > 1) {
-                            const validLastNames = nameParts.slice(1).filter(n => n.length > 2);
-                            if (validLastNames.length > 0) shortName += ' ' + validLastNames[0];
-                        }
-                        if (p.role === 'CERIMONIARIO') return `<span style="font-weight: 800; border-bottom: 1px solid black;">${shortName}</span>`;
-                        if (p.role === 'MIRIM') return `<span style="font-style: italic;">${shortName} (M)</span>`;
-                        return shortName;
-                    }).join('<br><br>');
-                    
-                    html += `<td>${namesHtml}</td>`;
-                }
+                let cleanEvt = evt.replace(/FINAL DE SEMANA/i, 'FDS').trim();
+                subHtml += `<th style="background-color: ${theme.thBg} !important; -webkit-print-color-adjust: exact; print-color-adjust: exact;">${cleanEvt}</th>`;
             });
-            html += `</tr>`;
-        });
+            subHtml += `</tr></thead><tbody>`;
 
-        html += `</tbody></table>`;
+            slotsList.forEach((slot, index) => {
+                let cleanSlot = slot;
+                // Ajustando os nomes caso seja uma das capelas
+                if (window.getSlotCategory(slot) === 'SAO_JOSE') {
+                    cleanSlot = `S. José<br>${slot.replace(/Capela São José Operário - /i, '').replace(/DOMINGO - /i, '').replace(/SÁBADO - /i, '').trim()}`;
+                } else if (window.getSlotCategory(slot) === 'APARECIDA') {
+                    cleanSlot = `N. S. Ap.<br>${slot.replace(/Capela N. S. Aparecida - /i, '').replace(/DOMINGO - /i, '').replace(/SÁBADO - /i, '').trim()}`;
+                } else {
+                    cleanSlot = slot.replace(/DOMINGO - /i, '').replace(/SÁBADO - /i, '').trim();
+                }
+                
+                // Cores alternadas nas linhas (Zebra striping)
+                let rowBg = index % 2 === 0 ? '#ffffff' : theme.rowAlt;
+                
+                subHtml += `<tr style="background-color: ${rowBg} !important; -webkit-print-color-adjust: exact; print-color-adjust: exact;">`;
+                subHtml += `<td><b style="font-size: 13px;">${cleanSlot}</b></td>`;
+                
+                sortedEvents.forEach(evt => {
+                    const people = schedule[evt][slot] || [];
+                    if (people.length === 0) {
+                        subHtml += `<td style="color: #94a3b8;">-</td>`;
+                    } else {
+                        const sortedPeople = [...people].sort((a, b) => {
+                            const r = {'CERIMONIARIO': 1, 'COROINHA': 2, 'MIRIM': 3};
+                            return (r[a.role] || 4) - (r[b.role] || 4);
+                        });
+                        
+                        const namesHtml = sortedPeople.map(p => {
+                            const nameParts = p.name.split(' ');
+                            let shortName = nameParts[0];
+                            if (nameParts.length > 1) {
+                                const validLastNames = nameParts.slice(1).filter(n => n.length > 2);
+                                if (validLastNames.length > 0) shortName += ' ' + validLastNames[0];
+                            }
+                            
+                            let badge = '';
+                            let nameStyle = '';
+                            
+                            if (p.role === 'CERIMONIARIO') {
+                                nameStyle = 'font-weight: 900;';
+                                badge = `<span style="display:inline-block; font-size:9px; font-weight:bold; background:#1e293b; color:#fff; padding:1px 4px; border-radius:3px; margin-left:4px; -webkit-print-color-adjust:exact; print-color-adjust:exact;">CER</span>`;
+                            } else if (p.role === 'MIRIM') {
+                                nameStyle = 'font-style: italic;';
+                                badge = `<span style="display:inline-block; font-size:9px; font-weight:bold; background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc; padding:0 3px; border-radius:3px; margin-left:4px; -webkit-print-color-adjust:exact; print-color-adjust:exact;">MIR</span>`;
+                            } else {
+                                nameStyle = 'font-weight: 500;';
+                                badge = `<span style="display:inline-block; font-size:9px; font-weight:bold; background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; padding:0 3px; border-radius:3px; margin-left:4px; -webkit-print-color-adjust:exact; print-color-adjust:exact;">COR</span>`;
+                            }
+                            
+                            return `<div style="margin-bottom: 6px;"><span style="${nameStyle}">${shortName}</span>${badge}</div>`;
+                        }).join('');
+                        
+                        subHtml += `<td>${namesHtml}</td>`;
+                    }
+                });
+                subHtml += `</tr>`;
+            });
+            subHtml += `</tbody></table>`;
+            return subHtml;
+        };
+
+        // Renderiza cada bloco separadamente com o seu respetivo tema
+        html += renderSubTable('SÁBADO', sabadoSlots, themes.sabado);
+        html += renderSubTable('DOMINGO', domingoSlots, themes.domingo);
+        html += renderSubTable('OUTROS DIAS', outrosSlots, themes.outros);
+
         tableContainer.innerHTML = html;
     };
 
