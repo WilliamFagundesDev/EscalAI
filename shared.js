@@ -61,7 +61,7 @@ window.readDataFile = (file) => {
                 const workbook = XLSX.read(data, { type: 'array' });
                 const firstSheetName = workbook.SheetNames[0];
                 const worksheet = workbook.Sheets[firstSheetName];
-                const json = XLSX.utils.sheet_to_json(worksheet, { defval: "" });
+                const json = XLSX.utils.sheet_to_json(worksheet, { defval: "", raw: false });
                 
                 // PROCESSAMENTO: CONVERTER TUDO PARA MAIÚSCULO E CORRIGIR ENCODING
                 const processedJson = json.map(row => {
@@ -97,6 +97,7 @@ window.calculateSiblings = (cadastroData, overrides) => {
         const nomeKey = Object.keys(person).find(k => k.includes('NOME COMPLETO') || k === 'NOME');
         const paiKey = Object.keys(person).find(k => k.includes('PAI'));
         const maeKey = Object.keys(person).find(k => k.includes('MAE') || k.includes('MÃE'));
+        const irmaoKey = Object.keys(person).find(k => k === 'NOME DO IRMÃO' || k === 'NOME DO IRMAO' || (k.includes('IRM') && k.length > 5));
 
         if (!nomeKey) return;
         const rawName = person[nomeKey];
@@ -113,12 +114,31 @@ window.calculateSiblings = (cadastroData, overrides) => {
 
         const pai = paiKey ? window.normalizeName(person[paiKey]) : '';
         const mae = maeKey ? window.normalizeName(person[maeKey]) : '';
+        const irmaoRaw = irmaoKey ? window.normalizeName(person[irmaoKey]) : '';
+        
+        let hasFamily = false;
 
         if ((pai && pai.length > 3) || (mae && mae.length > 3)) {
             const autoFamId = `AUTO|${pai}|${mae}`;
             if (!families[autoFamId]) families[autoFamId] = [];
             families[autoFamId].push(nomeNorm);
-        } else {
+            hasFamily = true;
+        } 
+        
+        if (irmaoRaw && irmaoRaw.length > 3 && irmaoRaw !== 'SIM' && irmaoRaw !== 'NAO' && irmaoRaw !== 'NÃO' && irmaoRaw !== '-') {
+            // Se houver mais de um irmão separado por virgula, ou "E"
+            const irmaosList = irmaoRaw.split(/,|\bE\b/).map(i => i.trim()).filter(i => i.length > 3);
+            irmaosList.forEach(irmao => {
+                const sortedNames = [nomeNorm, irmao].sort();
+                const autoFamId = `AUTO_SIB|${sortedNames[0]}`;
+                if (!families[autoFamId]) families[autoFamId] = [];
+                families[autoFamId].push(nomeNorm);
+                families[autoFamId].push(irmao);
+            });
+            hasFamily = true;
+        }
+
+        if (!hasFamily) {
             const singleId = `SINGLE|${nomeNorm}`;
             families[singleId] = [nomeNorm];
         }
@@ -126,11 +146,18 @@ window.calculateSiblings = (cadastroData, overrides) => {
 
     const sibs = {};
     Object.values(families).forEach(famMembers => {
-        famMembers.forEach(member => {
-            sibs[member] = famMembers.filter(m => m !== member);
+        const uniqueMembers = [...new Set(famMembers)];
+        uniqueMembers.forEach(member => {
+            if (!sibs[member]) sibs[member] = new Set();
+            uniqueMembers.filter(m => m !== member).forEach(m => sibs[member].add(m));
         });
     });
-    return sibs;
+    
+    const resultSibs = {};
+    Object.keys(sibs).forEach(k => {
+        resultSibs[k] = Array.from(sibs[k]);
+    });
+    return resultSibs;
 };
 
 // Renderiza o Cabeçalho

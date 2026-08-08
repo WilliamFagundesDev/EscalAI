@@ -4,6 +4,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let data = [];
     let overrides = {};
     let siblingsMap = {};
+    let sortConfig = { key: 'name', dir: 'asc' };
 
     // --- ELEMENTOS DA UI ---
     const tableBody = document.getElementById('table-body');
@@ -19,6 +20,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const newPersonForm = document.getElementById('new-person-form');
     const inputNewName = document.getElementById('new-name');
     const selectNewRole = document.getElementById('new-role');
+    const inputNewCod = document.getElementById('new-cod');
+    const inputNewNasc = document.getElementById('new-nasc');
+    const inputNewObs = document.getElementById('new-obs');
+    const inputEditOriginalName = document.getElementById('edit-original-name');
+    const modalTitle = document.getElementById('modal-title');
+    const linkHint = document.getElementById('link-hint');
 
     // Modal Vincular Irmãos (NOVO)
     const linkModal = document.getElementById('link-siblings-modal');
@@ -44,6 +51,20 @@ document.addEventListener('DOMContentLoaded', () => {
         siblingsMap = window.calculateSiblings(data, overrides);
         renderTable();
     };
+
+    // Sort listener
+    document.querySelectorAll('th[data-sort]').forEach(th => {
+        th.addEventListener('click', () => {
+            const key = th.dataset.sort;
+            if (sortConfig.key === key) {
+                sortConfig.dir = sortConfig.dir === 'asc' ? 'desc' : 'asc';
+            } else {
+                sortConfig.key = key;
+                sortConfig.dir = 'asc';
+            }
+            renderTable();
+        });
+    });
 
     // Salvar Dados
     const saveData = () => {
@@ -72,23 +93,55 @@ document.addEventListener('DOMContentLoaded', () => {
         tableBody.innerHTML = '';
         
         let processed = data.map(row => {
-            const nomeKey = Object.keys(row).find(k => k.includes('NOME'));
+            const nomeKey = Object.keys(row).find(k => k === 'NOME COMPLETO' || k === 'NOME');
             const roleKey = Object.keys(row).find(k => {
                 const upper = k.toUpperCase();
                 return upper.includes('FUN') || upper.includes('CARGO') || upper.includes('Ã‡ÃƒO');
             });
+            const codKey = Object.keys(row).find(k => k === 'COD' || k === 'CÓD' || k === 'CÓDIGO');
+            const nascKey = Object.keys(row).find(k => k === 'NASC' || k.includes('NASCIMENTO'));
+            const obsKey = Object.keys(row).find(k => k === 'OBS' || k.includes('OBSERVA'));
+            
+            if (!nomeKey) return null;
             const nome = row[nomeKey];
             if (window.isInvalidName(nome)) return null;
 
             return {
+                cod: codKey ? row[codKey] : '',
                 name: nome, 
                 role: row[roleKey] || 'NÃO INF.',
+                nasc: nascKey ? row[nascKey] : '',
+                obs: obsKey ? row[obsKey] : '',
                 norm: window.normalizeName(nome)
             };
         })
         .filter(item => item !== null)
-        .filter(item => item.name.includes(term))
-        .sort((a, b) => a.name.localeCompare(b.name));
+        .filter(item => item.name.includes(term));
+
+        processed.sort((a, b) => {
+            let valA = a[sortConfig.key] || '';
+            let valB = b[sortConfig.key] || '';
+            
+            if (sortConfig.key === 'idx') return 0;
+            
+            if (typeof valA === 'string') valA = valA.toUpperCase();
+            if (typeof valB === 'string') valB = valB.toUpperCase();
+
+            if (valA < valB) return sortConfig.dir === 'asc' ? -1 : 1;
+            if (valA > valB) return sortConfig.dir === 'asc' ? 1 : -1;
+            return 0;
+        });
+
+        // Update headers visual
+        document.querySelectorAll('th[data-sort] span').forEach(span => {
+            span.innerHTML = '↕';
+            span.classList.remove('text-blue-600', 'font-bold');
+        });
+        const activeTh = document.querySelector(`th[data-sort="${sortConfig.key}"] span`);
+        if (activeTh) {
+            activeTh.innerHTML = sortConfig.dir === 'asc' ? '↑' : '↓';
+            activeTh.classList.add('text-blue-600', 'font-bold');
+        }
 
         countBadge.textContent = processed.length;
 
@@ -117,22 +170,39 @@ document.addEventListener('DOMContentLoaded', () => {
                     </div>`;
                 }
 
-                let actionsHtml = `<div class="flex justify-end gap-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">`;
+                let actionsHtml = `<div class="flex justify-end gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">`;
                 
+                actionsHtml += `<button data-action="edit" data-name="${person.name}" title="Editar" class="text-slate-500 hover:text-blue-600 p-1.5 rounded hover:bg-blue-50 transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                </button>`;
+                
+                actionsHtml += `<button data-action="delete" data-name="${person.name}" title="Excluir" class="text-slate-500 hover:text-red-600 p-1.5 rounded hover:bg-red-50 transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                </button>`;
+
                 if (hasSibs) {
-                    actionsHtml += `<button data-action="unlink" data-name="${person.name}" class="text-xs font-medium text-red-600 hover:bg-red-50 px-3 py-1.5 rounded border border-red-200 transition-colors">SEPARAR</button>`;
+                    actionsHtml += `<button data-action="unlink" data-name="${person.name}" title="Separar Irmãos" class="text-slate-500 hover:text-orange-600 p-1.5 rounded hover:bg-orange-50 transition-colors">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.73 21a2 2 0 01-3.46 0m-3.23-5a9 9 0 1111.92 0M5 10a7 7 0 1114 0m-9 5a2 2 0 100-4 2 2 0 000 4z"></path></svg>
+                    </button>`;
                 }
-                actionsHtml += `<button data-action="link" data-name="${person.name}" class="text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 px-3 py-1.5 rounded shadow-sm transition-colors flex items-center gap-1"><span>+</span> IRMÃO</button>`;
+                actionsHtml += `<button data-action="link" data-name="${person.name}" title="Vincular Irmão" class="text-slate-500 hover:text-green-600 p-1.5 rounded hover:bg-green-50 transition-colors">
+                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                </button>`;
                 actionsHtml += `</div>`;
 
                 tr.innerHTML = `
-                    <td class="p-4 text-center text-slate-400 font-mono text-xs">${idx + 1}</td>
+                    <td class="p-4 text-center text-slate-400 font-mono text-xs">${sortConfig.dir === 'desc' && sortConfig.key === 'idx' ? processed.length - idx : idx + 1}</td>
+                    <td class="p-4 font-mono text-slate-500 text-xs">${person.cod || '-'}</td>
                     <td class="p-4">
                         <span class="px-2.5 py-1 rounded border text-[11px] font-bold uppercase tracking-wide ${getRoleBadge(person.role)}">
                             ${person.role}
                         </span>
                     </td>
-                    <td class="p-4 font-semibold text-slate-700">${person.name}</td>
+                    <td class="p-4">
+                        <div class="font-semibold text-slate-700">${person.name}</div>
+                        ${person.obs ? `<div class="text-[10px] text-slate-400 mt-0.5 truncate max-w-[200px]" title="${person.obs}">${person.obs}</div>` : ''}
+                    </td>
+                    <td class="p-4 text-slate-500 text-xs">${person.nasc || '-'}</td>
                     <td class="p-4">${sibsHtml}</td>
                     <td class="p-4 text-right">${actionsHtml}</td>
                 `;
@@ -157,6 +227,48 @@ document.addEventListener('DOMContentLoaded', () => {
             saveOverrides();
         }
 
+        if (action === 'delete') {
+            if(!confirm(`Tem certeza que deseja excluir ${name} permanentemente?\nIsso não afetará escalas passadas.`)) return;
+            const norm = window.normalizeName(name);
+            data = data.filter(row => {
+                const k = Object.keys(row).find(key => key === 'NOME COMPLETO' || key === 'NOME');
+                if(!k) return true;
+                return window.normalizeName(row[k]) !== norm;
+            });
+            saveData();
+        }
+
+        if (action === 'edit') {
+            const norm = window.normalizeName(name);
+            const personRow = data.find(row => {
+                const k = Object.keys(row).find(key => key === 'NOME COMPLETO' || key === 'NOME');
+                if(!k) return false;
+                return window.normalizeName(row[k]) === norm;
+            });
+            
+            if (!personRow) return alert('Erro ao encontrar dados para edição.');
+
+            const roleKey = Object.keys(personRow).find(k => {
+                const upper = k.toUpperCase();
+                return upper.includes('FUN') || upper.includes('CARGO') || upper.includes('Ã‡ÃƒO');
+            });
+            const codKey = Object.keys(personRow).find(k => k === 'COD' || k === 'CÓD' || k === 'CÓDIGO');
+            const nascKey = Object.keys(personRow).find(k => k === 'NASC' || k.includes('NASCIMENTO'));
+            const obsKey = Object.keys(personRow).find(k => k === 'OBS' || k.includes('OBSERVA'));
+
+            inputEditOriginalName.value = name;
+            inputNewName.value = name;
+            selectNewRole.value = personRow[roleKey] || 'COROINHA';
+            inputNewCod.value = codKey ? personRow[codKey] : '';
+            inputNewNasc.value = nascKey ? personRow[nascKey] : '';
+            inputNewObs.value = obsKey ? personRow[obsKey] : '';
+            
+            modalTitle.innerText = "Editar Cadastro";
+            linkHint.classList.add('hidden');
+            newPersonModal.classList.remove('hidden');
+            inputNewName.focus();
+        }
+
         if (action === 'link') {
             openLinkModal(name);
         }
@@ -165,6 +277,9 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- MODAL NOVO CADASTRO ---
     const openNewModal = () => {
         newPersonForm.reset();
+        inputEditOriginalName.value = '';
+        modalTitle.innerText = "Adicionar Nova Pessoa";
+        linkHint.classList.remove('hidden');
         newPersonModal.classList.remove('hidden');
         inputNewName.focus();
     };
@@ -179,28 +294,72 @@ document.addEventListener('DOMContentLoaded', () => {
     
     newPersonForm.addEventListener('submit', (e) => {
         e.preventDefault();
+        const originalName = inputEditOriginalName.value;
         const name = inputNewName.value.toUpperCase().trim();
         const role = selectNewRole.value;
+        const cod = inputNewCod.value.toUpperCase().trim();
+        const nasc = inputNewNasc.value.trim();
+        const obs = inputNewObs.value.trim();
 
         if (name.length < 3) return alert('Nome muito curto!');
 
         const normName = window.normalizeName(name);
-        const alreadyExists = data.some(p => {
-            const k = Object.keys(p).find(k => k.includes('NOME'));
-            return window.normalizeName(p[k]) === normName;
-        });
+        
+        if (!originalName || window.normalizeName(originalName) !== normName) {
+            const alreadyExists = data.some(p => {
+                const k = Object.keys(p).find(key => key === 'NOME COMPLETO' || key === 'NOME');
+                if(!k) return false;
+                return window.normalizeName(p[k]) === normName;
+            });
+            if (alreadyExists) return alert('Esta pessoa já está cadastrada!');
+        }
 
-        if (alreadyExists) return alert('Esta pessoa já está cadastrada!');
+        if (originalName) {
+            // Edição
+            const normOrig = window.normalizeName(originalName);
+            const pIdx = data.findIndex(row => {
+                const k = Object.keys(row).find(key => key === 'NOME COMPLETO' || key === 'NOME');
+                if(!k) return false;
+                return window.normalizeName(row[k]) === normOrig;
+            });
+            
+            if (pIdx > -1) {
+                const row = data[pIdx];
+                const nomeKey = Object.keys(row).find(k => k === 'NOME COMPLETO' || k === 'NOME') || 'NOME COMPLETO';
+                const roleKey = Object.keys(row).find(k => {
+                    const upper = k.toUpperCase();
+                    return upper.includes('FUN') || upper.includes('CARGO');
+                }) || 'FUNÇÃO';
+                const codKey = Object.keys(row).find(k => k === 'COD' || k === 'CÓD' || k === 'CÓDIGO') || 'COD';
+                const nascKey = Object.keys(row).find(k => k === 'NASC' || k.includes('NASCIMENTO')) || 'NASC';
+                const obsKey = Object.keys(row).find(k => k === 'OBS' || k.includes('OBSERVA')) || 'OBS';
 
-        const newPerson = { "NOME COMPLETO": name, "FUNÇÃO": role, "MANUAL": "SIM" };
-        data.push(newPerson);
+                row[nomeKey] = name;
+                row[roleKey] = role;
+                row[codKey] = cod;
+                row[nascKey] = nasc;
+                row[obsKey] = obs;
+            }
+            alert(`Cadastro atualizado com sucesso!`);
+        } else {
+            // Criação
+            const newPerson = { 
+                "COD": cod,
+                "NOME COMPLETO": name, 
+                "FUNÇÃO": role, 
+                "NASC": nasc,
+                "OBS": obs,
+                "MANUAL": "SIM" 
+            };
+            data.push(newPerson);
+            
+            if(confirm(`Cadastro de ${name} realizado!\nDeseja vincular irmãos agora?`)) {
+                setTimeout(() => openLinkModal(name), 300);
+            }
+        }
+        
         saveData();
         closeNewModal();
-        
-        // Sugere vincular imediatamente
-        if(confirm(`Cadastro de ${name} realizado!\nDeseja vincular irmãos agora?`)) {
-            openLinkModal(name);
-        }
     });
 
     // --- MODAL DE VÍNCULO (MULTISSELEÇÃO) ---

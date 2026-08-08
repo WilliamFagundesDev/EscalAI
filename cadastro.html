@@ -38,9 +38,11 @@
                 <table class="w-full text-left border-collapse">
                     <thead class="bg-slate-50 text-slate-600 text-xs uppercase font-bold tracking-wider">
                         <tr>
-                            <th class="p-4 border-b w-16 text-center">#</th>
-                            <th class="p-4 border-b w-32">Função</th>
-                            <th class="p-4 border-b">Nome Completo</th>
+                            <th class="p-4 border-b w-16 text-center cursor-pointer hover:bg-slate-200 select-none" data-sort="idx"># <span class="text-slate-400 text-[10px]"></span></th>
+                            <th class="p-4 border-b w-24 cursor-pointer hover:bg-slate-200 select-none" data-sort="cod">Cód <span class="text-slate-400 text-[10px]">↕</span></th>
+                            <th class="p-4 border-b w-32 cursor-pointer hover:bg-slate-200 select-none" data-sort="role">Função <span class="text-slate-400 text-[10px]">↕</span></th>
+                            <th class="p-4 border-b cursor-pointer hover:bg-slate-200 select-none" data-sort="name">Nome Completo <span class="text-slate-400 text-[10px]">↕</span></th>
+                            <th class="p-4 border-b w-32 cursor-pointer hover:bg-slate-200 select-none" data-sort="nasc">Nasc. <span class="text-slate-400 text-[10px]">↕</span></th>
                             <th class="p-4 border-b">Irmãos Detectados</th>
                             <th class="p-4 border-b text-right">Ações</th>
                         </tr>
@@ -60,11 +62,24 @@
     <div id="new-person-modal" class="fixed inset-0 bg-black/50 z-[100] hidden flex items-center justify-center p-4">
         <div class="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden">
             <div class="p-4 border-b border-slate-100 bg-slate-50 flex justify-between items-center">
-                <h3 class="font-bold text-slate-800 text-lg">Adicionar Nova Pessoa</h3>
+                <h3 id="modal-title" class="font-bold text-slate-800 text-lg">Adicionar Nova Pessoa</h3>
                 <button id="btn-close-new-modal" class="text-slate-400 hover:text-slate-600 font-bold text-2xl">&times;</button>
             </div>
             
             <form id="new-person-form" class="p-6 space-y-4">
+                <input type="hidden" id="edit-original-name">
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Código</label>
+                        <input type="text" id="new-cod" class="w-full p-2 border border-slate-300 rounded-lg outline-none focus:border-blue-500 uppercase font-medium">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Nascimento</label>
+                        <input type="text" id="new-nasc" placeholder="DD/MM/AAAA" class="w-full p-2 border border-slate-300 rounded-lg outline-none focus:border-blue-500 uppercase font-medium">
+                    </div>
+                </div>
+
                 <div>
                     <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Nome Completo</label>
                     <input type="text" id="new-name" required class="w-full p-2 border border-slate-300 rounded-lg outline-none focus:border-blue-500 uppercase font-medium">
@@ -78,8 +93,13 @@
                         <option value="MIRIM">MIRIM</option>
                     </select>
                 </div>
+                
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Observações</label>
+                    <textarea id="new-obs" class="w-full p-2 border border-slate-300 rounded-lg outline-none focus:border-blue-500 font-medium"></textarea>
+                </div>
 
-                <div class="bg-blue-50 p-3 rounded text-xs text-blue-700 border border-blue-100">
+                <div class="bg-blue-50 p-3 rounded text-xs text-blue-700 border border-blue-100" id="link-hint">
                     <strong>Dica:</strong> Para adicionar irmãos, salve este cadastro primeiro e depois use o botão "+ IRMÃO" na lista principal.
                 </div>
 

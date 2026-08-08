@@ -121,6 +121,21 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
+    const btnClearSystem = document.getElementById('btn-clear-system');
+    if (btnClearSystem) {
+        btnClearSystem.addEventListener('click', () => {
+            const firstConfirm = confirm("ATENÇÃO: Você está prestes a apagar TODOS os dados do sistema (cadastros, respostas, vinculações de irmãos). Tem certeza?");
+            if (firstConfirm) {
+                const secondConfirm = confirm("ÚLTIMO AVISO! Esta ação é irreversível e o sistema começará totalmente do zero. Deseja realmente continuar?");
+                if (secondConfirm) {
+                    localStorage.clear();
+                    alert("Sistema limpo com sucesso! A página será recarregada.");
+                    location.reload();
+                }
+            }
+        });
+    }
+
     fileCad.addEventListener('change', (e) => handleUpload(e.target.files[0], 'cadastro'));
     fileResp.addEventListener('change', (e) => handleUpload(e.target.files[0], 'respostas'));
 

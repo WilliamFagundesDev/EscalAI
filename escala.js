@@ -396,6 +396,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     if (!newSched[eventCol][slot]) continue; 
                     const currentList = newSched[eventCol][slot];
                     const isCapela = window.isCapelaSlot(slot);
+                    
+                    if (cand.role === 'MIRIM' && currentList.filter(p => p.role === 'MIRIM').length >= 1) continue;
+
                     if (!isCapela) {
                         if (currentList.length >= totalMax) continue;
                         if (cand.role === 'COROINHA' && currentList.filter(p => p.role === 'COROINHA').length >= 5) continue;
@@ -556,10 +559,16 @@ document.addEventListener('DOMContentLoaded', () => {
             item.className = "p-3 hover:bg-blue-50 cursor-pointer border-b border-slate-100 flex justify-between items-center transition-colors";
             item.innerHTML = `<div><div class="font-bold text-slate-700">${name}</div><div class="text-xs text-slate-500 uppercase">${role}</div></div><button class="text-xs font-bold bg-white border border-slate-300 text-slate-600 px-3 py-1 rounded hover:bg-blue-600 hover:text-white hover:border-blue-600 transition-all">ESCOLHER</button>`;
             item.addEventListener('click', () => {
-                if (schedule[currentAddContext.evt][currentAddContext.slot].some(p => p.norm === norm)) return alert('Essa pessoa já está neste horário!');
+                const currentList = schedule[currentAddContext.evt][currentAddContext.slot];
+                if (currentList.some(p => p.norm === norm)) return alert('Essa pessoa já está neste horário!');
+                
+                if (role === 'MIRIM' && currentList.filter(p => p.role === 'MIRIM').length >= 1) {
+                    return alert('⚠️ Limite Atingido: É permitido no máximo 1 MIRIM por missa!');
+                }
+
                 if (!window.isCapelaSlot(currentAddContext.slot)) {
-                    if (role === 'COROINHA' && schedule[currentAddContext.evt][currentAddContext.slot].filter(p => p.role === 'COROINHA').length >= 5) return alert('Limite de 5 coroinhas atingido.');
-                    if (schedule[currentAddContext.evt][currentAddContext.slot].length >= totalMax && !confirm(`Já tem ${totalMax} pessoas. Continuar?`)) return;
+                    if (role === 'COROINHA' && currentList.filter(p => p.role === 'COROINHA').length >= 5) return alert('Limite de 5 coroinhas atingido.');
+                    if (currentList.length >= totalMax && !confirm(`Já tem ${totalMax} pessoas. Continuar?`)) return;
                 }
                 schedule[currentAddContext.evt][currentAddContext.slot].push({ name, norm, role, obs: 'Adicionado Manualmente', slots: [], siblings: siblingsMap[norm] || [] });
                 window.escalaState.schedule = schedule;
